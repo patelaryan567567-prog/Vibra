@@ -1,6 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type Hls from 'hls.js';
-import { fetchRelatedTracks, getCachedAudioMode, prewarmTrackBatch } from '../services/api';
+import {
+  fetchArtistCategorySongs,
+  fetchRelatedTracks,
+  getCachedAudioMode,
+  prewarmTrackBatch,
+} from '../services/api';
 import type { RepeatMode, Track } from '../types/music';
 import {
   acquirePlaybackWakeLock,
@@ -67,10 +72,18 @@ interface PlayerTimeContextValue {
   duration: number;
 }
 
+export interface QueueFeedContext {
+  kind: 'artist-category';
+  artist: string;
+  category: string;
+  page?: number;
+}
+
 interface PlayerContextValue {
   currentTrack: Track | null;
   queue: Track[];
   currentIndex: number;
+  queueFeedContext: QueueFeedContext | null;
   isPlaying: boolean;
   isBuffering: boolean;
   volume: number;
@@ -90,7 +103,13 @@ interface PlayerContextValue {
   backgroundBlockedHint: string | null;
   clearBackgroundBlockedHint: () => void;
   playerHostRef: React.RefObject<HTMLDivElement | null>;
-  playTrack: (track: Track, newQueue?: Track[], openVideo?: boolean, startAtSeconds?: number) => void;
+  playTrack: (
+    track: Track,
+    newQueue?: Track[],
+    openVideo?: boolean,
+    startAtSeconds?: number,
+    feedContext?: QueueFeedContext | null
+  ) => void;
   startTrackRadio: (track: Track) => void;
   addToQueue: (track: Track) => void;
   playNextInQueue: (track: Track) => void;
@@ -324,6 +343,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const restoredPausedTrackIdRef = useRef<string | null>(null);
   const isYieldedToOfflineRef = useRef(false);
   const [isYieldedToOffline, setIsYieldedToOffline] = useState(false);
+  const [queueFeedContext, setQueueFeedContext] = useState<QueueFeedContext | null>(null);
+  const queueFeedContextRef = useRef<QueueFeedContext | null>(null);
+  const queueFeedPageRef = useRef<number>(0);
 
   const queueRef = useRef(queue);
   const currentIndexRef = useRef(currentIndex);
@@ -341,6 +363,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   queueRef.current = queue;
   currentIndexRef.current = currentIndex;
+  queueFeedContextRef.current = queueFeedContext;
   currentTimeRef.current = currentTime;
   durationRef.current = duration;
   repeatModeRef.current = repeatMode;
@@ -778,14 +801,43 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           queueRef.current.map((t) => normTitleKey(t.title)).filter(Boolean)
         );
 
-        const localCandidates = relatedTracksRef.current.filter(
-          (t) => !existingIdSet.has(t.id) && !existingTitleKeys.has(normTitleKey(t.title))
-        );
+        const activeFeed = queueFeedContextRef.current;
+        let freshTracks: Track[] = [];
 
-        let freshTracks = localCandidates;
-        if (freshTracks.length < 8) {
-          const remoteTracks = await fetchRelatedTracks(seedTrack, excludeAllIds);
-          freshTracks = [...localCandidates, ...remoteTracks];
+        if (activeFeed && activeFeed.kind === 'artist-category') {
+          const nextPage = queueFeedPageRef.current + 1;
+          queueFeedPageRef.current = nextPage;
+          const excludeTitles = queueRef.current.map((t) => t.title);
+          const catRes = await fetchArtistCategorySongs({
+            artist: activeFeed.artist,
+            category: activeFeed.category,
+            page: nextPage,
+            excludeIds: excludeAllIds,
+            excludeTitles,
+          });
+          freshTracks = catRes.tracks || [];
+          // If the initial page was already partially loaded, automatically probe the next page too
+          if (freshTracks.length === 0 && catRes.hasMore !== false && nextPage < 30) {
+            const retryPage = nextPage + 1;
+            queueFeedPageRef.current = retryPage;
+            const retryRes = await fetchArtistCategorySongs({
+              artist: activeFeed.artist,
+              category: activeFeed.category,
+              page: retryPage,
+              excludeIds: excludeAllIds,
+              excludeTitles,
+            });
+            freshTracks = retryRes.tracks || [];
+          }
+        } else {
+          const localCandidates = relatedTracksRef.current.filter(
+            (t) => !existingIdSet.has(t.id) && !existingTitleKeys.has(normTitleKey(t.title))
+          );
+          freshTracks = localCandidates;
+          if (freshTracks.length < 8) {
+            const remoteTracks = await fetchRelatedTracks(seedTrack, excludeAllIds);
+            freshTracks = [...localCandidates, ...remoteTracks];
+          }
         }
 
         const uniqueAdditions: Track[] = [];
@@ -811,6 +863,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             insertStartIndex = prev.length;
             return [...prev, ...cleanNew];
           });
+          if (activeFeed && activeFeed.kind === 'artist-category') {
+            window.dispatchEvent(
+              new CustomEvent('vibra:artist-category-auto-loaded', {
+                detail: {
+                  artist: activeFeed.artist,
+                  category: activeFeed.category,
+                  page: queueFeedPageRef.current,
+                  tracks: uniqueAdditions,
+                },
+              })
+            );
+          }
           // Lightweight server-side stream pre-resolution for newly added tracks
           for (const added of uniqueAdditions.slice(0, 4)) {
             void prewarmServerStreamResolve(added);
@@ -1478,10 +1542,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
   }, [currentTrack?.id, isExpanded, isRadioMode, currentIndex, queue.length]);
 
-  // Proactively pre-fill queue whenever < 6 upcoming tracks remain so playback never loops a 10-12 song batch
+  // Proactively pre-fill queue whenever < 4 upcoming tracks remain so playback never loops or jumps out of an artist category
   useEffect(() => {
     if (!currentTrack || currentIndex < 0) return;
     const remainingCount = queue.length - 1 - currentIndex;
+    const activeFeed = queueFeedContextRef.current;
+
+    if (activeFeed && activeFeed.kind === 'artist-category') {
+      if (remainingCount <= 2 && !radioFetchingRef.current) {
+        void replenishRadioQueue(currentTrack, false);
+      }
+      return;
+    }
+
     if (remainingCount >= 8 || radioFetchingRef.current) return;
 
     if (relatedTracks.length > 0) {
@@ -1738,8 +1811,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [isPlaying, recordListeningSeconds]);
 
   const playTrack = useCallback(
-    (track: Track, newQueue?: Track[], openVideo?: boolean, startAtSeconds?: number) => {
+    (
+      track: Track,
+      newQueue?: Track[],
+      openVideo?: boolean,
+      startAtSeconds?: number,
+      feedContext?: QueueFeedContext | null
+    ) => {
       persistCurrentTrackResume();
+
+      if (feedContext !== undefined) {
+        queueFeedContextRef.current = feedContext;
+        setQueueFeedContext(feedContext);
+        queueFeedPageRef.current = feedContext?.page ?? 0;
+      } else if (newQueue && newQueue.length > 0) {
+        queueFeedContextRef.current = null;
+        setQueueFeedContext(null);
+        queueFeedPageRef.current = 0;
+      }
 
       window.dispatchEvent(new CustomEvent('vibra:pause-offline-player'));
       isYieldedToOfflineRef.current = false;
@@ -1844,6 +1933,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         beginSynchronousNativeAudio(track, 0);
       }
       setIsRadioMode(true);
+      queueFeedContextRef.current = null;
+      setQueueFeedContext(null);
+      queueFeedPageRef.current = 0;
       localStorage.setItem('vibra_radio_mode', 'true');
       setQueue([track]);
       setCurrentIndex(0);
@@ -2482,6 +2574,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentTrack: effectiveCurrentTrack,
       queue,
       currentIndex,
+      queueFeedContext,
       isPlaying,
       isBuffering,
       volume,
@@ -2531,6 +2624,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       effectiveCurrentTrack,
       queue,
       currentIndex,
+      queueFeedContext,
       isPlaying,
       isBuffering,
       volume,

@@ -21,7 +21,7 @@ import { useArtistNavigation } from '../context/ArtistNavigationContext';
 import { useLibrary } from '../context/LibraryContext';
 import { useOfflineMusic } from '../context/OfflineMusicContext';
 import { useOfflinePlayer } from '../context/OfflinePlayerContext';
-import { usePlayer } from '../context/PlayerContext';
+import { usePlayer, type QueueFeedContext } from '../context/PlayerContext';
 import { prewarmTrackAudio } from '../services/api';
 import type { OfflineTrack, Track, TrackResumeInfo } from '../types/music';
 import { formatSeconds } from '../utils/format';
@@ -29,6 +29,7 @@ import { formatSeconds } from '../utils/format';
 interface TrackActionMenuProps {
   track: Track;
   queueContext?: Track[];
+  queueFeedContext?: QueueFeedContext | null;
   matchedOffline?: OfflineTrack;
   savedResume?: TrackResumeInfo | null;
   onAddToPlaylist: (track: Track) => void;
@@ -40,6 +41,7 @@ interface TrackActionMenuProps {
 function TrackActionMenu({
   track,
   queueContext,
+  queueFeedContext,
   matchedOffline,
   savedResume,
   onAddToPlaylist,
@@ -183,7 +185,13 @@ function TrackActionMenu({
               if ((isOfflineEntry || !navigator.onLine) && matchedOffline) {
                 playOfflineTrack(matchedOffline, undefined, savedResume.positionSeconds);
               } else {
-                playTrack(track, queueContext, Boolean(track.isVideo), savedResume.positionSeconds);
+                playTrack(
+                  track,
+                  queueContext,
+                  Boolean(track.isVideo),
+                  savedResume.positionSeconds,
+                  queueFeedContext
+                );
               }
               onClose();
             }}
@@ -200,7 +208,7 @@ function TrackActionMenu({
               if ((isOfflineEntry || !navigator.onLine) && matchedOffline) {
                 playOfflineTrack(matchedOffline, undefined, 0);
               } else {
-                playTrack(track, queueContext, Boolean(track.isVideo), 0);
+                playTrack(track, queueContext, Boolean(track.isVideo), 0, queueFeedContext);
               }
               onClose();
             }}
@@ -233,7 +241,7 @@ function TrackActionMenu({
             type="button"
             role="menuitem"
             onClick={() => {
-              playTrack(track, queueContext, true);
+              playTrack(track, queueContext, true, undefined, queueFeedContext);
               onClose();
             }}
             className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-slate-100 hover:bg-white/[0.07] text-left transition-colors"
@@ -374,11 +382,18 @@ function TrackActionMenu({
 interface TrackCardProps {
   track: Track;
   queueContext?: Track[];
+  queueFeedContext?: QueueFeedContext | null;
   onAddToPlaylist: (track: Track) => void;
   timestampLabel?: string;
 }
 
-export const TrackCard = React.memo(function TrackCard({ track, queueContext, onAddToPlaylist, timestampLabel }: TrackCardProps) {
+export const TrackCard = React.memo(function TrackCard({
+  track,
+  queueContext,
+  queueFeedContext,
+  onAddToPlaylist,
+  timestampLabel,
+}: TrackCardProps) {
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayer();
   const {
     currentTrack: currentOfflineTrack,
@@ -445,7 +460,7 @@ export const TrackCard = React.memo(function TrackCard({ track, queueContext, on
     if (isActiveOnline) {
       togglePlay();
     } else {
-      playTrack(track, queueContext, Boolean(track.isVideo));
+      playTrack(track, queueContext, Boolean(track.isVideo), undefined, queueFeedContext);
     }
   };
 
@@ -462,7 +477,7 @@ export const TrackCard = React.memo(function TrackCard({ track, queueContext, on
     if (!navigator.onLine && matchedOffline) {
       playOfflineTrack(matchedOffline, undefined, 0);
     } else {
-      playTrack(track, queueContext, Boolean(track.isVideo), 0);
+      playTrack(track, queueContext, Boolean(track.isVideo), 0, queueFeedContext);
     }
   };
 
@@ -644,6 +659,7 @@ export const TrackCard = React.memo(function TrackCard({ track, queueContext, on
           <TrackActionMenu
             track={track}
             queueContext={queueContext}
+            queueFeedContext={queueFeedContext}
             matchedOffline={matchedOffline}
             savedResume={savedResume}
             onAddToPlaylist={onAddToPlaylist}
@@ -684,6 +700,7 @@ interface TrackRowProps {
   track: Track;
   index?: number;
   queueContext?: Track[];
+  queueFeedContext?: QueueFeedContext | null;
   onAddToPlaylist: (track: Track) => void;
   rightAction?: React.ReactNode;
   timestampLabel?: string;
@@ -693,6 +710,7 @@ export const TrackRow = React.memo(function TrackRow({
   track,
   index,
   queueContext,
+  queueFeedContext,
   onAddToPlaylist,
   rightAction,
   timestampLabel,
@@ -771,7 +789,7 @@ export const TrackRow = React.memo(function TrackRow({
       return;
     }
     if (isActiveOnline) togglePlay();
-    else playTrack(track, queueContext, Boolean(track.isVideo));
+    else playTrack(track, queueContext, Boolean(track.isVideo), undefined, queueFeedContext);
   };
 
   const handleStartOver = () => {
@@ -786,7 +804,7 @@ export const TrackRow = React.memo(function TrackRow({
     if (!navigator.onLine && matchedOffline) {
       playOfflineTrack(matchedOffline, undefined, 0);
     } else {
-      playTrack(track, queueContext, Boolean(track.isVideo), 0);
+      playTrack(track, queueContext, Boolean(track.isVideo), 0, queueFeedContext);
     }
   };
 
@@ -1025,6 +1043,7 @@ export const TrackRow = React.memo(function TrackRow({
         <TrackActionMenu
           track={track}
           queueContext={queueContext}
+          queueFeedContext={queueFeedContext}
           matchedOffline={matchedOffline}
           savedResume={savedResume}
           onAddToPlaylist={onAddToPlaylist}

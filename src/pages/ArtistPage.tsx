@@ -385,6 +385,44 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
     loadingByCategory,
   ]);
 
+  // Listen for auto-loaded category songs from PlayerContext when playing a category reaches the end of its loaded songs
+  useEffect(() => {
+    const handleAutoLoaded = (evt: Event) => {
+      const custom = evt as CustomEvent<{
+        artist: string;
+        category: ArtistSongCategory;
+        page: number;
+        tracks: Track[];
+      }>;
+      const detail = custom?.detail;
+      if (!detail || !Array.isArray(detail.tracks) || detail.tracks.length === 0) return;
+      if (normalizeArtistKey(detail.artist) !== normalizeArtistKey(resolvedArtistName)) return;
+
+      const targetCategory = detail.category;
+      setCategoryPages((prev) => ({
+        ...prev,
+        [targetCategory]: Math.max(prev[targetCategory] || 0, detail.page || 1),
+      }));
+
+      if (targetCategory !== 'videos') {
+        setExtraTracks((prev) => mergeUniqueArtistTracks(prev, detail.tracks));
+      }
+      if (targetCategory !== 'all') {
+        setCategorySpecificTracks((prev) => ({
+          ...prev,
+          [targetCategory]: mergeUniqueArtistTracks(prev[targetCategory] || [], detail.tracks),
+        }));
+        setExpandedMoodSections((prev) => ({
+          ...prev,
+          [targetCategory]: true,
+        }));
+      }
+    };
+
+    window.addEventListener('vibra:artist-category-auto-loaded', handleAutoLoaded);
+    return () => window.removeEventListener('vibra:artist-category-auto-loaded', handleAutoLoaded);
+  }, [resolvedArtistName]);
+
   const normName = normalizeArtistKey(resolvedArtistName);
 
   const personalArtistStat = useMemo(() => {
@@ -487,20 +525,34 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
         ? allCatalogTracks
         : savedInLibraryTracks;
 
-  const handlePlayAll = (customQueue?: Track[]) => {
+  const getCategoryFeedContext = useCallback(
+    (categoryId?: ArtistSongCategory) => {
+      const targetCat: ArtistSongCategory =
+        categoryId || (activeTab === 'categorized' ? 'all' : activeTab);
+      return {
+        kind: 'artist-category' as const,
+        artist: resolvedArtistName,
+        category: targetCat,
+        page: categoryPages[targetCat] || 0,
+      };
+    },
+    [activeTab, categoryPages, resolvedArtistName]
+  );
+
+  const handlePlayAll = (customQueue?: Track[], categoryId?: ArtistSongCategory) => {
     const targetQueue = customQueue && customQueue.length > 0 ? customQueue : playableQueue;
     if (!isOnline && matchingOfflineTracks.length > 0) {
       playOfflineTrack(matchingOfflineTracks[0], matchingOfflineTracks);
       return;
     }
     if (targetQueue.length > 0) {
-      playTrack(targetQueue[0], targetQueue);
+      playTrack(targetQueue[0], targetQueue, undefined, 0, getCategoryFeedContext(categoryId));
     } else if (matchingOfflineTracks.length > 0) {
       playOfflineTrack(matchingOfflineTracks[0], matchingOfflineTracks);
     }
   };
 
-  const handleShuffle = (customQueue?: Track[]) => {
+  const handleShuffle = (customQueue?: Track[], categoryId?: ArtistSongCategory) => {
     const targetQueue = customQueue && customQueue.length > 0 ? customQueue : playableQueue;
     if (!isOnline && matchingOfflineTracks.length > 0) {
       const shuffled = [...matchingOfflineTracks].sort(() => Math.random() - 0.5);
@@ -509,7 +561,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
     }
     if (targetQueue.length > 0) {
       const shuffled = [...targetQueue].sort(() => Math.random() - 0.5);
-      playTrack(shuffled[0], shuffled);
+      playTrack(shuffled[0], shuffled, undefined, 0, getCategoryFeedContext(categoryId));
     } else if (matchingOfflineTracks.length > 0) {
       const shuffled = [...matchingOfflineTracks].sort(() => Math.random() - 0.5);
       playOfflineTrack(shuffled[0], shuffled);
@@ -979,7 +1031,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                       <>
                         <button
                           type="button"
-                          onClick={() => handlePlayAll(sectionTracks)}
+                          onClick={() => handlePlayAll(sectionTracks, section.id)}
                           className="h-9 px-3.5 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
@@ -988,7 +1040,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
 
                         <button
                           type="button"
-                          onClick={() => handleShuffle(sectionTracks)}
+                          onClick={() => handleShuffle(sectionTracks, section.id)}
                           className="h-9 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                         >
                           <Shuffle className="w-3.5 h-3.5" />
@@ -1016,6 +1068,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                         track={track}
                         index={idx}
                         queueContext={sectionTracks}
+                        queueFeedContext={getCategoryFeedContext(section.id)}
                         onAddToPlaylist={onAddToPlaylist}
                       />
                     ))}
@@ -1094,7 +1147,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handlePlayAll(filterByQuery(allCatalogTracks))}
+                    onClick={() => handlePlayAll(filterByQuery(allCatalogTracks), 'all')}
                     className="h-9 px-3.5 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
@@ -1129,6 +1182,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                     track={track}
                     index={idx}
                     queueContext={filterByQuery(allCatalogTracks)}
+                    queueFeedContext={getCategoryFeedContext('all')}
                     onAddToPlaylist={onAddToPlaylist}
                   />
                 ))}
@@ -1210,6 +1264,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                   key={video.id}
                   track={video}
                   queueContext={activeCategoryTracks}
+                  queueFeedContext={getCategoryFeedContext('videos')}
                   onAddToPlaylist={onAddToPlaylist}
                 />
               ))}
@@ -1245,7 +1300,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                 <>
                   <button
                     type="button"
-                    onClick={() => handlePlayAll(activeCategoryTracks)}
+                    onClick={() => handlePlayAll(activeCategoryTracks, activeTab)}
                     className="h-9 px-3.5 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
@@ -1253,7 +1308,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleShuffle(activeCategoryTracks)}
+                    onClick={() => handleShuffle(activeCategoryTracks, activeTab)}
                     className="h-9 px-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     <Shuffle className="w-3.5 h-3.5" />
@@ -1297,6 +1352,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                   track={track}
                   index={idx}
                   queueContext={activeCategoryTracks}
+                  queueFeedContext={getCategoryFeedContext(activeTab)}
                   onAddToPlaylist={onAddToPlaylist}
                 />
               ))}

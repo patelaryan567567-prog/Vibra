@@ -104,6 +104,7 @@
     lyricsText: '',
     lyricsLoading: false,
     playedIds: [],
+    queueSource: null, // { kind: 'singer', artist: 'Arijit Singh', category: 'romantic' }
 
     favourites: readStorage(FAV_KEY, []),
     recent: readStorage(RECENT_KEY, []),
@@ -380,7 +381,7 @@
     render();
   }
 
-  function playTrackFromList(track, list) {
+  function playTrackFromList(track, list, sourceContext) {
     if (!track) return;
     var q = list && list.length ? list.slice(0) : [track];
     var idx = -1;
@@ -396,6 +397,9 @@
     }
     state.queue = q;
     state.currentIndex = idx;
+    if (sourceContext !== undefined) {
+      state.queueSource = sourceContext;
+    }
     startCurrentTrack();
   }
 
@@ -442,7 +446,7 @@
       loadLyricsForCurrent();
     }
 
-    // Pre-fetch related songs if near end of queue so playback never stops after 10 songs
+    // Pre-fetch more songs if near end of queue so playback never stops or leaves the active singer category
     if (state.queue.length - state.currentIndex <= 3) {
       fetchMoreQueueTracks(track);
     }
@@ -453,6 +457,84 @@
   function fetchMoreQueueTracks(seedTrack) {
     if (fetchingRelated || !seedTrack) return;
     fetchingRelated = true;
+
+    // If playing inside a singer's category, stay in that exact singer & category and load new songs for it!
+    if (state.queueSource && state.queueSource.kind === 'singer' && state.queueSource.artist) {
+      var catId = state.queueSource.category || 'all';
+      var sName = state.queueSource.artist;
+      var nextPage = (state.singerPageByCat[catId] || 0) + 1;
+      var excludeIds = [];
+      var excludeTitles = [];
+      var seenIdMap = {};
+
+      for (var qIdx = 0; qIdx < state.queue.length; qIdx++) {
+        var qt = state.queue[qIdx];
+        if (qt && qt.id && !seenIdMap[qt.id]) {
+          seenIdMap[qt.id] = true;
+          excludeIds.push(qt.id);
+          excludeTitles.push(qt.title || '');
+        }
+      }
+      var catArr = state.singerTracksByCat[catId] || [];
+      for (var cIdx = 0; cIdx < catArr.length; cIdx++) {
+        var ct = catArr[cIdx];
+        if (ct && ct.id && !seenIdMap[ct.id]) {
+          seenIdMap[ct.id] = true;
+          excludeIds.push(ct.id);
+          excludeTitles.push(ct.title || '');
+        }
+      }
+
+      xhrJson(
+        'POST',
+        '/api/youtube/artist/songs',
+        {
+          artist: sName,
+          category: catId,
+          page: nextPage,
+          excludeIds: excludeIds.slice(0, 500),
+          excludeTitles: excludeTitles.slice(0, 500)
+        },
+        function (err, data) {
+          fetchingRelated = false;
+          if (err || !data || !data.tracks || !data.tracks.length) return;
+          state.singerPageByCat[catId] = nextPage;
+
+          var existingIds = {};
+          var existingTitles = {};
+          for (var i = 0; i < state.queue.length; i++) {
+            existingIds[state.queue[i].id] = true;
+            existingTitles[normalizeTitleKey(state.queue[i].title)] = true;
+          }
+          var added = 0;
+          for (var j = 0; j < data.tracks.length; j++) {
+            var t = data.tracks[j];
+            var tKey = normalizeTitleKey(t.title);
+            if (t && t.id && !existingIds[t.id] && (!tKey || !existingTitles[tKey])) {
+              existingIds[t.id] = true;
+              if (tKey) existingTitles[tKey] = true;
+              state.queue.push(t);
+              added++;
+              if (
+                state.selectedSinger &&
+                state.selectedSinger.name === sName &&
+                state.singerTracksByCat[catId]
+              ) {
+                state.singerTracksByCat[catId].push(t);
+                if (catId !== 'all' && state.singerTracksByCat.all) {
+                  state.singerTracksByCat.all.push(t);
+                }
+              }
+            }
+          }
+          if (added > 0) {
+            render();
+          }
+        }
+      );
+      return;
+    }
+
     var exclude = state.playedIds.slice(-60).join(',');
     var url =
       '/api/youtube/related?videoId=' +
@@ -1230,6 +1312,27 @@
         '</div>';
     }
 
+    var nextSong =
+      state.currentIndex >= 0 && state.currentIndex + 1 < state.queue.length
+        ? state.queue[state.currentIndex + 1]
+        : state.queue.length > 1
+          ? state.queue[0]
+          : null;
+
+    if (nextSong) {
+      html +=
+        '<div class="j-card" style="background:#151D33;border-color:#38BDF8;">' +
+        '<div style="font-size:10px;font-weight:bold;color:#38BDF8;">PLAYING NEXT (UP NEXT):</div>' +
+        '<div class="j-title" style="margin-top:2px;">&#9654; ' +
+        escHtml(nextSong.title) +
+        '</div>' +
+        '<div class="j-sub">' +
+        escHtml(nextSong.artist || '') +
+        (nextSong.duration ? ' • ' + escHtml(nextSong.duration) : '') +
+        '</div>' +
+        '</div>';
+    }
+
     html += '<div class="j-sec-title">UP NEXT IN QUEUE (' + state.queue.length + ' SONGS)</div>';
     html += renderTrackListHtml(state.queue, 'queue');
     return html;
@@ -1399,8 +1502,12 @@
     }
     if (act === 'play-singer-cat') {
       var sList = state.singerTracksByCat[state.singerCat] || [];
-      if (sList.length > 0) {
-        playTrackFromList(sList[0], sList);
+      if (sList.length > 0 && state.selectedSinger) {
+        playTrackFromList(sList[0], sList, {
+          kind: 'singer',
+          artist: state.selectedSinger.name,
+          category: state.singerCat
+        });
       }
       return true;
     }
@@ -1414,7 +1521,17 @@
         if (curr && curr.id === target.id) {
           togglePlayPause();
         } else {
-          playTrackFromList(target, tracks);
+          var srcCtx =
+            listName === 'singer' && state.selectedSinger
+              ? {
+                  kind: 'singer',
+                  artist: state.selectedSinger.name,
+                  category: state.singerCat
+                }
+              : listName === 'queue'
+                ? state.queueSource
+                : null;
+          playTrackFromList(target, tracks, srcCtx);
         }
       }
       return true;

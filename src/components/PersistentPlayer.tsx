@@ -91,6 +91,7 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
     setIsVideoMode,
     setIsQueueOpen,
     jumpToQueueIndex,
+    queueFeedContext,
   } = usePlayer();
 
   const { isFavourite, toggleFavourite } = useLibrary();
@@ -128,6 +129,32 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
   const dlProgress = currentTrack ? downloadProgressMap[currentTrack.id] : undefined;
 
   const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat;
+
+  const nextUpIndex =
+    currentIndex >= 0 && currentIndex + 1 < queue.length
+      ? currentIndex + 1
+      : repeatMode === 'all' && queue.length > 1
+        ? 0
+        : -1;
+  const nextUpTrack = nextUpIndex >= 0 ? queue[nextUpIndex] || null : null;
+
+  // Order queue indices so Now Playing and Next Up are always at the very top of the Up Next list
+  const orderedQueueIndices = React.useMemo(() => {
+    if (queue.length === 0) return [];
+    if (currentIndex < 0 || currentIndex >= queue.length) {
+      return queue.map((_, idx) => idx);
+    }
+    const upcomingAndCurrent: number[] = [];
+    const earlierPlayed: number[] = [];
+    for (let i = 0; i < queue.length; i++) {
+      if (i >= currentIndex) {
+        upcomingAndCurrent.push(i);
+      } else {
+        earlierPlayed.push(i);
+      }
+    }
+    return [...upcomingAndCurrent, ...earlierPlayed];
+  }, [queue, currentIndex]);
 
   return (
     <>
@@ -470,11 +497,35 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                       <>
                         <span aria-hidden="true" className="text-slate-500">·</span>
                         <span className="text-[#8CA2FF] font-semibold whitespace-nowrap">
-                          Infinite Radio
+                          {queueFeedContext?.kind === 'artist-category'
+                            ? `${queueFeedContext.artist} · ${queueFeedContext.category.toUpperCase()} Auto-Load`
+                            : 'Infinite Radio'}
                         </span>
                       </>
                     )}
                   </div>
+                  {nextUpTrack && (
+                    <div className="mt-2 pt-2 border-t border-white/[0.07] flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-[#4F6BFF]/25 text-[#8CA2FF] font-mono-tabular text-[10px] font-bold uppercase tracking-wider shrink-0">
+                          Up Next
+                        </span>
+                        <span className="text-white font-semibold truncate">
+                          {nextUpTrack.title}
+                        </span>
+                        <span className="text-slate-400 truncate hidden sm:inline">
+                          · {nextUpTrack.artist}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => jumpToQueueIndex(nextUpIndex)}
+                        className="text-[11px] font-semibold text-[#8CA2FF] hover:text-white shrink-0"
+                      >
+                        Play Now &rarr;
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -595,96 +646,161 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                   queue.length === 0 ? (
                     <p className="text-xs text-slate-500 text-center py-10">Your queue is empty.</p>
                   ) : (
-                    queue.map((item, idx) => {
-                      const active = idx === currentIndex;
-                      return (
-                        <div
-                          key={`${item.id}_${idx}`}
-                          className={`flex items-center gap-2 p-2 rounded-xl transition-colors ${
-                            active
-                              ? 'bg-[#4F6BFF]/15 border border-[#4F6BFF]/30'
-                              : 'hover:bg-white/[0.04] border border-transparent'
-                          }`}
-                        >
+                    <>
+                      {/* Dedicated Next Song Spotlight Banner at Top of Up Next */}
+                      {nextUpTrack && (
+                        <div className="mb-2 rounded-xl bg-gradient-to-r from-[#4F6BFF]/20 via-[#4F6BFF]/10 to-[#151824] border border-[#4F6BFF]/40 p-2.5">
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8CA2FF]">
+                              Playing Next
+                            </span>
+                            {queueFeedContext?.kind === 'artist-category' && (
+                              <span className="text-[10px] font-semibold text-emerald-300 truncate">
+                                Auto-loading {queueFeedContext.artist} ({queueFeedContext.category})
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
-                            onClick={() => jumpToQueueIndex(idx)}
-                            className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
+                            onClick={() => jumpToQueueIndex(nextUpIndex)}
+                            className="w-full flex items-center gap-2.5 text-left group"
                           >
                             <img
-                              src={item.thumbnail}
-                              alt={item.title}
+                              src={nextUpTrack.thumbnail}
+                              alt={nextUpTrack.title}
                               referrerPolicy="no-referrer"
-                              className="w-11 h-8 rounded-md object-cover bg-[#181B26] shrink-0"
+                              className="w-12 h-9 rounded-lg object-cover bg-[#181B26] shrink-0 ring-1 ring-white/15"
                             />
                             <div className="min-w-0 flex-1">
-                              <p
-                                className={`text-xs sm:text-[13px] font-semibold leading-snug line-clamp-2 break-words ${
-                                  active ? 'text-[#8CA2FF]' : 'text-white'
-                                }`}
-                              >
-                                {item.title}
+                              <p className="text-xs sm:text-[13px] font-bold text-white group-hover:text-[#8CA2FF] transition-colors line-clamp-1">
+                                {nextUpTrack.title}
                               </p>
-                              <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 truncate">
-                                {item.artist} · {item.duration}
+                              <p className="text-[11px] text-slate-300 truncate">
+                                {nextUpTrack.artist} · {nextUpTrack.duration}
                               </p>
                             </div>
+                            <span className="px-2 py-1 rounded-lg bg-[#4F6BFF] text-white text-[11px] font-semibold shrink-0">
+                              Play
+                            </span>
                           </button>
-
-                          <div className="flex items-center shrink-0">
-                            {queue.length > 1 && (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={idx === 0}
-                                  onClick={() => moveQueueItem(idx, idx - 1)}
-                                  aria-label={`Move ${item.title} up`}
-                                  className="min-h-[32px] min-w-[28px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white disabled:opacity-25 hover:bg-white/5"
-                                >
-                                  <ArrowUp className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={idx === queue.length - 1}
-                                  onClick={() => moveQueueItem(idx, idx + 1)}
-                                  aria-label={`Move ${item.title} down`}
-                                  className="min-h-[32px] min-w-[28px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white disabled:opacity-25 hover:bg-white/5"
-                                >
-                                  <ArrowDown className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onAddToPlaylist(item)}
-                              aria-label={`Add ${item.title} to playlist`}
-                              title="Add to playlist"
-                              className="min-h-[32px] min-w-[30px] flex items-center justify-center rounded-lg text-slate-300 hover:text-[#7A90FF] hover:bg-white/5"
-                            >
-                              <PlusSquare className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (
-                                  await confirm({
-                                    title: 'Remove from Queue?',
-                                    message: `Remove "${item.title}" from your Up Next queue?`,
-                                    confirmText: 'Remove',
-                                  })
-                                ) {
-                                  removeFromQueue(idx);
-                                }
-                              }}
-                              aria-label={`Remove ${item.title} from queue`}
-                              className="min-h-[32px] min-w-[30px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/5"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
                         </div>
-                      );
-                    })
+                      )}
+
+                      {orderedQueueIndices.map((idx) => {
+                        const item = queue[idx];
+                        if (!item) return null;
+                        const active = idx === currentIndex;
+                        const isImmediateNext = idx === nextUpIndex;
+                        const isPreviouslyPlayed = currentIndex > 0 && idx < currentIndex;
+                        return (
+                          <div
+                            key={`${item.id}_${idx}`}
+                            className={`flex items-center gap-2 p-2 rounded-xl transition-colors ${
+                              active
+                                ? 'bg-[#4F6BFF]/15 border border-[#4F6BFF]/35'
+                                : isImmediateNext
+                                  ? 'bg-emerald-500/10 border border-emerald-500/30'
+                                  : isPreviouslyPlayed
+                                    ? 'opacity-60 hover:opacity-100 hover:bg-white/[0.04] border border-transparent'
+                                    : 'hover:bg-white/[0.04] border border-transparent'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => jumpToQueueIndex(idx)}
+                              className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
+                            >
+                              <img
+                                src={item.thumbnail}
+                                alt={item.title}
+                                referrerPolicy="no-referrer"
+                                className="w-11 h-8 rounded-md object-cover bg-[#181B26] shrink-0"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  {active && (
+                                    <span className="px-1.5 py-0.2 rounded bg-[#4F6BFF] text-white text-[9px] font-bold uppercase tracking-wider shrink-0">
+                                      Now Playing
+                                    </span>
+                                  )}
+                                  {!active && isImmediateNext && (
+                                    <span className="px-1.5 py-0.2 rounded bg-emerald-500/25 text-emerald-300 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                                      Up Next
+                                    </span>
+                                  )}
+                                  <p
+                                    className={`text-xs sm:text-[13px] font-semibold leading-snug line-clamp-1 break-words ${
+                                      active
+                                        ? 'text-[#8CA2FF]'
+                                        : isImmediateNext
+                                          ? 'text-emerald-200'
+                                          : 'text-white'
+                                    }`}
+                                  >
+                                    {item.title}
+                                  </p>
+                                </div>
+                                <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 truncate">
+                                  {item.artist} · {item.duration}
+                                </p>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center shrink-0">
+                              {queue.length > 1 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={() => moveQueueItem(idx, idx - 1)}
+                                    aria-label={`Move ${item.title} up`}
+                                    className="min-h-[32px] min-w-[28px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white disabled:opacity-25 hover:bg-white/5"
+                                  >
+                                    <ArrowUp className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === queue.length - 1}
+                                    onClick={() => moveQueueItem(idx, idx + 1)}
+                                    aria-label={`Move ${item.title} down`}
+                                    className="min-h-[32px] min-w-[28px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white disabled:opacity-25 hover:bg-white/5"
+                                  >
+                                    <ArrowDown className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onAddToPlaylist(item)}
+                                aria-label={`Add ${item.title} to playlist`}
+                                title="Add to playlist"
+                                className="min-h-[32px] min-w-[30px] flex items-center justify-center rounded-lg text-slate-300 hover:text-[#7A90FF] hover:bg-white/5"
+                              >
+                                <PlusSquare className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (
+                                    await confirm({
+                                      title: 'Remove from Queue?',
+                                      message: `Remove "${item.title}" from your Up Next queue?`,
+                                      confirmText: 'Remove',
+                                    })
+                                  ) {
+                                    removeFromQueue(idx);
+                                  }
+                                }}
+                                aria-label={`Remove ${item.title} from queue`}
+                                className="min-h-[32px] min-w-[30px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/5"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
                   )
                 ) : isLoadingRelated ? (
                   <div className="space-y-2 p-2">
@@ -1020,13 +1136,50 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
             </div>
           </div>
           <div className="max-h-72 overflow-y-auto p-2 space-y-1">
-            {queue.map((item, idx) => {
+            {nextUpTrack && (
+              <div className="mb-1.5 rounded-xl bg-[#4F6BFF]/15 border border-[#4F6BFF]/35 p-2">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#8CA2FF]">
+                    Playing Next
+                  </span>
+                  {queueFeedContext?.kind === 'artist-category' && (
+                    <span className="text-[10px] font-medium text-emerald-300 truncate">
+                      {queueFeedContext.artist} · {queueFeedContext.category}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => jumpToQueueIndex(nextUpIndex)}
+                  className="w-full flex items-center gap-2 text-left"
+                >
+                  <img
+                    src={nextUpTrack.thumbnail}
+                    alt={nextUpTrack.title}
+                    referrerPolicy="no-referrer"
+                    className="w-10 h-8 rounded object-cover shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-white truncate">{nextUpTrack.title}</p>
+                    <p className="text-[11px] text-slate-300 truncate">{nextUpTrack.artist}</p>
+                  </div>
+                </button>
+              </div>
+            )}
+            {orderedQueueIndices.map((idx) => {
+              const item = queue[idx];
+              if (!item) return null;
               const active = idx === currentIndex;
+              const isImmediateNext = idx === nextUpIndex;
               return (
                 <div
                   key={`${item.id}_drawer_${idx}`}
                   className={`flex items-center gap-2 p-2 rounded-xl ${
-                    active ? 'bg-[#4F6BFF]/15' : 'hover:bg-white/5'
+                    active
+                      ? 'bg-[#4F6BFF]/15 border border-[#4F6BFF]/30'
+                      : isImmediateNext
+                        ? 'bg-emerald-500/10 border border-emerald-500/25'
+                        : 'hover:bg-white/5'
                   }`}
                 >
                   <button
@@ -1041,13 +1194,29 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                       className="w-10 h-8 rounded object-cover shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-[13px] font-semibold leading-snug line-clamp-1 ${
-                          active ? 'text-[#8CA2FF]' : 'text-white'
-                        }`}
-                      >
-                        {item.title}
-                      </p>
+                      <div className="flex items-center gap-1">
+                        {active && (
+                          <span className="px-1 py-0.2 rounded bg-[#4F6BFF] text-white text-[9px] font-bold uppercase shrink-0">
+                            Now
+                          </span>
+                        )}
+                        {!active && isImmediateNext && (
+                          <span className="px-1 py-0.2 rounded bg-emerald-500/25 text-emerald-300 text-[9px] font-bold uppercase shrink-0">
+                            Next
+                          </span>
+                        )}
+                        <p
+                          className={`text-[13px] font-semibold leading-snug line-clamp-1 ${
+                            active
+                              ? 'text-[#8CA2FF]'
+                              : isImmediateNext
+                                ? 'text-emerald-200'
+                                : 'text-white'
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                      </div>
                       <p className="text-xs text-slate-300 truncate">{item.artist}</p>
                     </div>
                   </button>
@@ -1170,6 +1339,13 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 </p>
                 <p className="text-[11px] sm:text-xs text-slate-300 truncate">
                   {currentTrack.artist}
+                  {nextUpTrack ? (
+                    <span className="hidden lg:inline text-slate-400">
+                      {' '}
+                      · <span className="text-[#8CA2FF] font-medium">Up Next:</span>{' '}
+                      {nextUpTrack.title}
+                    </span>
+                  ) : null}
                 </p>
               </button>
 
