@@ -161,5 +161,50 @@ service cloud.firestore {
           hasParentUser(userId);
       }
     }
+
+    // Shared Playlist validation blueprint (strictly no PII)
+    function isValidSharedPlaylist(data, shareId) {
+      return data.shareId is string && data.shareId == shareId && isValidId(data.shareId) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 80)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 500 &&
+        (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 60000)) &&
+        data.tracks is list && data.tracks.size() <= 200 &&
+        (data.tracks.size() == 0 || data.tracks[0] is map) &&
+        data.trackCount is number && data.trackCount >= 0 && data.trackCount <= 200 &&
+        data.trackCount == data.tracks.size() &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Public Shareable Playlist Snapshots (readable by exact shareId only; no enumeration; no PII)
+    match /sharedPlaylists/{shareId} {
+      allow get: if isValidId(shareId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(shareId) &&
+        incoming().keys().hasAll(['shareId', 'ownerUid', 'name', 'description', 'tracks', 'trackCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['shareId', 'ownerUid', 'ownerName', 'name', 'description', 'coverUrl', 'tracks', 'trackCount', 'createdAt', 'updatedAt']) &&
+        isValidSharedPlaylist(incoming(), shareId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(shareId) &&
+        existing().ownerUid == request.auth.uid &&
+        isValidSharedPlaylist(incoming(), shareId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().shareId == existing().shareId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'name', 'description', 'coverUrl', 'tracks', 'trackCount', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(shareId) &&
+        existing().ownerUid == request.auth.uid;
+    }
   }
 }

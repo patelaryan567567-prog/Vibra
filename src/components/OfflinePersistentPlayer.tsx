@@ -121,7 +121,7 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
           style={{
             backgroundImage: `radial-gradient(circle at 24% 22%, ${ambient.glowStrong}, transparent 52%), radial-gradient(circle at 80% 78%, ${ambient.glowSoft}, transparent 56%)`,
           }}
-          className="fixed inset-0 z-50 w-full max-w-full overflow-hidden bg-[#090A0F]/98 backdrop-blur-2xl transition-[background-image] duration-500"
+          className="fixed inset-0 z-50 w-full max-w-full overflow-hidden bg-[#090A0F]"
           role="dialog"
           aria-modal="true"
           aria-label="Offline downloaded music player"

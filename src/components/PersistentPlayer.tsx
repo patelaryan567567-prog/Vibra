@@ -174,11 +174,11 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
               }
             : undefined
         }
-        className={`transition-[opacity,background-image] duration-500 ${
+        className={
           isExpanded && currentTrack
-            ? 'fixed inset-0 z-50 w-full max-w-full overflow-hidden opacity-100 pointer-events-auto bg-[#090A0F]/98 backdrop-blur-2xl'
+            ? 'fixed inset-0 z-50 w-full max-w-full overflow-hidden opacity-100 pointer-events-auto bg-[#090A0F]'
             : 'fixed bottom-24 right-4 w-44 h-24 overflow-hidden pointer-events-none opacity-[0.02] z-[1]'
-        }`}
+        }
         aria-hidden={!isExpanded || !currentTrack}
       >
         <div

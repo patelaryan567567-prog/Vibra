@@ -18,6 +18,7 @@ import {
   saveLibrarySliceToCloud,
   savePlaylistToCloud,
 } from '../services/cloudLibrary';
+import { requestOneTimeSignInPrompt } from '../utils/signInPrompt';
 
 const STORAGE_KEYS = {
   favourites: 'vibra_favourites_v1',
@@ -612,6 +613,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
 
   const toggleFavourite = useCallback(
     (track: Track) => {
+      const alreadyFav = favouritesRef.current.some((t) => t.id === track.id);
       setFavourites((prev) => {
         const exists = prev.some((t) => t.id === track.id);
         if (exists) {
@@ -621,8 +623,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         showToast(`Saved "${track.title}" to Favourites`);
         return [track, ...prev];
       });
+      if (!alreadyFav && !user) {
+        requestOneTimeSignInPrompt('your liked songs');
+      }
     },
-    [showToast]
+    [showToast, user]
   );
 
   const recordPlayed = useCallback((track: Track) => {
@@ -801,9 +806,12 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           ? `Created "${newPlaylist.name}" and added "${initialTrack.title}"`
           : `Created playlist "${newPlaylist.name}"`
       );
+      if (!user) {
+        requestOneTimeSignInPrompt('your new playlist');
+      }
       return newPlaylist;
     },
-    [showToast]
+    [showToast, user]
   );
 
   const createPlaylistWithTracks = useCallback(
@@ -827,9 +835,12 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       };
       setPlaylists((prev) => [newPlaylist, ...prev]);
       showToast(`Saved ${uniqueTracks.length} tracks to "${newPlaylist.name}"`);
+      if (!user) {
+        requestOneTimeSignInPrompt('your saved playlist');
+      }
       return newPlaylist;
     },
-    [showToast]
+    [showToast, user]
   );
 
   const renamePlaylist = useCallback(

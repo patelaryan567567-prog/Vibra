@@ -34,8 +34,15 @@ import { OfflineMusicProvider, useOfflineMusic } from './context/OfflineMusicCon
 import { OfflinePlayerProvider, useOfflinePlayer } from './context/OfflinePlayerContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { HomePage } from './pages/HomePage';
+import { SignInBackupModal } from './components/SignInBackupModal';
+import {
+  clearIncomingShareFromUrl,
+  detectIncomingSharedPlaylist,
+  fetchSharedPlaylist,
+  type SharedPlaylistData,
+} from './services/sharedPlaylists';
 import type { LibrarySectionTab } from './pages/LibraryPage';
-import type { NavTab, OfflineTrack, Track } from './types/music';
+import type { NavTab, OfflineTrack, Playlist, Track } from './types/music';
 
 const ExplorePage = lazy(() => import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })));
@@ -45,6 +52,12 @@ const ArtistPage = lazy(() => import('./pages/ArtistPage').then((m) => ({ defaul
 const PlaylistModal = lazy(() => import('./components/PlaylistModal').then((m) => ({ default: m.PlaylistModal })));
 const OfflinePlaylistModal = lazy(() =>
   import('./components/OfflinePlaylistModal').then((m) => ({ default: m.OfflinePlaylistModal }))
+);
+const SharePlaylistModal = lazy(() =>
+  import('./components/SharePlaylistModal').then((m) => ({ default: m.SharePlaylistModal }))
+);
+const SharedPlaylistView = lazy(() =>
+  import('./components/SharedPlaylistView').then((m) => ({ default: m.SharedPlaylistView }))
 );
 
 function PageRouteFallback() {
@@ -246,8 +259,70 @@ function VibraShell() {
   const [pendingSearchQuery, setPendingSearchQuery] = useState<string | undefined>(undefined);
   const [playlistModalTrack, setPlaylistModalTrack] = useState<Track | null>(null);
   const [offlinePlaylistModalTrack, setOfflinePlaylistModalTrack] = useState<OfflineTrack | null>(null);
+  const [shareModalPlaylist, setShareModalPlaylist] = useState<Playlist | null>(null);
+  const [sharedPlaylistActive, setSharedPlaylistActive] = useState(false);
+  const [sharedPlaylistData, setSharedPlaylistData] = useState<SharedPlaylistData | null>(null);
+  const [sharedPlaylistLoading, setSharedPlaylistLoading] = useState(false);
+  const [sharedPlaylistError, setSharedPlaylistError] = useState<string | null>(null);
   const [splashTriggerCount, setSplashTriggerCount] = useState<number>(0);
   const headerSearchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Detect incoming shared playlist links (?share=<id> or #sp=<encoded>)
+  useEffect(() => {
+    const incoming = detectIncomingSharedPlaylist();
+    if (!incoming) return;
+
+    setSharedPlaylistActive(true);
+    setSharedPlaylistError(null);
+
+    if (incoming.kind === 'link') {
+      setSharedPlaylistData(incoming.data);
+      setSharedPlaylistLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSharedPlaylistLoading(true);
+    fetchSharedPlaylist(incoming.shareId)
+      .then((found) => {
+        if (cancelled) return;
+        if (!found) {
+          setSharedPlaylistError('This shared playlist link was not found or has been removed.');
+        } else {
+          setSharedPlaylistData(found);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSharedPlaylistError('Could not load this shared playlist right now. Please try again.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSharedPlaylistLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const closeSharedPlaylist = useCallback(() => {
+    setSharedPlaylistActive(false);
+    setSharedPlaylistData(null);
+    setSharedPlaylistError(null);
+    setSharedPlaylistLoading(false);
+    clearIncomingShareFromUrl();
+  }, []);
+
+  const navigateToTab = useCallback(
+    (next: NavTab) => {
+      if (sharedPlaylistActive) {
+        closeSharedPlaylist();
+      }
+      setActiveTab(next);
+    },
+    [closeSharedPlaylist, sharedPlaylistActive]
+  );
 
   const effectiveExpanded = Boolean(isExpanded && currentTrack);
   const effectiveOfflineExpanded = Boolean(isOfflineExpanded && offlineTrack);
@@ -444,6 +519,10 @@ function VibraShell() {
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (shareModalPlaylist) {
+          setShareModalPlaylist(null);
+          return;
+        }
         if (isMobileMenuOpen) {
           setIsMobileMenuOpen(false);
           return;
@@ -557,6 +636,7 @@ function VibraShell() {
     isOfflineQueueOpen,
     isMobileMenuOpen,
     offlinePlaylistModalTrack,
+    shareModalPlaylist,
     toggleOfflinePlay,
     nextOfflineTrack,
     prevOfflineTrack,
@@ -568,13 +648,13 @@ function VibraShell() {
 
   const runSearchQuery = (query: string) => {
     setPendingSearchQuery(query);
-    setActiveTab('search');
+    navigateToTab('search');
   };
 
   const handleHeaderSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!headerSearch.trim()) {
-      setActiveTab('search');
+      navigateToTab('search');
       return;
     }
     runSearchQuery(headerSearch.trim());
@@ -588,6 +668,9 @@ function VibraShell() {
       if (activeTab !== 'artist') {
         setPreviousNonArtistTab(activeTab);
       }
+      if (sharedPlaylistActive) {
+        closeSharedPlaylist();
+      }
       setSelectedArtist({ name: clean, seedTrack });
       setActiveTab('artist');
       setIsExpanded(false);
@@ -595,12 +678,12 @@ function VibraShell() {
       setIsQueueOpen(false);
       setIsOfflineQueueOpen(false);
     },
-    [activeTab, setIsExpanded, setIsOfflineExpanded, setIsOfflineQueueOpen, setIsQueueOpen]
+    [activeTab, closeSharedPlaylist, setIsExpanded, setIsOfflineExpanded, setIsOfflineQueueOpen, setIsQueueOpen, sharedPlaylistActive]
   );
 
   const closeArtistPage = useCallback(() => {
-    setActiveTab(previousNonArtistTab || 'home');
-  }, [previousNonArtistTab]);
+    navigateToTab(previousNonArtistTab || 'home');
+  }, [navigateToTab, previousNonArtistTab]);
 
   const artistNavValue = useMemo(
     () => ({
@@ -612,23 +695,28 @@ function VibraShell() {
   );
 
   const handleBrandLogoClick = () => {
+    if (sharedPlaylistActive) {
+      closeSharedPlaylist();
+      setActiveTab('home');
+      return;
+    }
     if (activeTab === 'home') {
       setSplashTriggerCount((c) => c + 1);
     } else {
-      setActiveTab('home');
+      navigateToTab('home');
     }
   };
 
   const handleOpenPlaylistFromMenu = (playlistId: string) => {
     setRequestedLibrarySection('playlists');
     setRequestedPlaylistId(playlistId);
-    setActiveTab('library');
+    navigateToTab('library');
     setIsMobileMenuOpen(false);
   };
 
   const handleOpenPlaylistsManager = () => {
     setRequestedLibrarySection('playlists');
-    setActiveTab('library');
+    navigateToTab('library');
     setIsMobileMenuOpen(false);
   };
 
@@ -676,7 +764,7 @@ function VibraShell() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => navigateToTab(item.id)}
                 title={item.label}
                 className={`relative w-full py-2 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-2xl flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3.5 text-xs lg:text-[14px] font-medium transition-all whitespace-nowrap ${
                   active
@@ -699,7 +787,7 @@ function VibraShell() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => navigateToTab(item.id)}
                   title={item.label}
                   className={`w-full py-2 px-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-all ${
                     active
@@ -749,7 +837,7 @@ function VibraShell() {
             {/* Pinned Liked Songs Tile */}
             <button
               type="button"
-              onClick={() => setActiveTab('favourites')}
+              onClick={() => navigateToTab('favourites')}
               className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left transition-all border ${
                 activeTab === 'favourites'
                   ? 'bg-gradient-to-r from-[#2D184E]/75 to-[#160F28]/60 border-[#C084FC]/40 text-white shadow-[0_0_20px_-10px_rgba(192,132,252,0.7)]'
@@ -772,7 +860,7 @@ function VibraShell() {
               type="button"
               onClick={() => {
                 setRequestedLibrarySection('mymusic');
-                setActiveTab('library');
+                navigateToTab('library');
               }}
               className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left transition-all border ${
                 activeTab === 'library' && requestedLibrarySection !== 'playlists'
@@ -890,10 +978,10 @@ function VibraShell() {
           aria-label="Navigation menu"
         >
           <div
-            className="absolute inset-0 bg-[#040208]/78"
+            className="absolute inset-0 bg-[#040208]/78 vibra-backdrop-in"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-[82vw] max-w-[308px] h-full bg-[#090612] border-r border-white/[0.08] flex flex-col pt-safe shadow-[18px_0_48px_rgba(0,0,0,0.85)]">
+          <aside className="relative z-10 w-[82vw] max-w-[308px] h-full bg-[#090612] border-r border-white/[0.08] flex flex-col pt-safe shadow-[18px_0_48px_rgba(0,0,0,0.85)] vibra-drawer-in">
             <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] shrink-0">
               <button
                 type="button"
@@ -928,7 +1016,7 @@ function VibraShell() {
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setActiveTab(item.id);
+                      navigateToTab(item.id);
                       setIsMobileMenuOpen(false);
                     }}
                     className={`w-full h-11 px-3.5 rounded-2xl flex items-center gap-3.5 text-[14px] font-medium transition-all ${
@@ -963,7 +1051,7 @@ function VibraShell() {
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveTab('favourites');
+                    navigateToTab('favourites');
                     setIsMobileMenuOpen(false);
                   }}
                   className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left border transition-colors ${
@@ -987,7 +1075,7 @@ function VibraShell() {
                   type="button"
                   onClick={() => {
                     setRequestedLibrarySection('mymusic');
-                    setActiveTab('library');
+                    navigateToTab('library');
                     setIsMobileMenuOpen(false);
                   }}
                   className="w-full p-2 rounded-2xl flex items-center gap-3 text-left text-[#EFEAF8] active:bg-white/[0.05] transition-colors"
@@ -1128,7 +1216,7 @@ function VibraShell() {
           <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0">
             <button
               type="button"
-              onClick={() => setActiveTab('search')}
+              onClick={() => navigateToTab('search')}
               aria-label="Open search"
               className="md:hidden h-7.5 w-7.5 flex items-center justify-center rounded-full text-[#CFC8DE] hover:text-white hover:bg-white/[0.06] shrink-0"
             >
@@ -1153,7 +1241,7 @@ function VibraShell() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('explore')}
+              onClick={() => navigateToTab('explore')}
               aria-label="AI Studio"
               className="h-7.5 px-2 sm:h-9 sm:px-4 rounded-full bg-gradient-to-r from-[#7C5CE0] to-[#B07CFF] hover:brightness-110 shadow-[0_0_18px_-5px_rgba(157,122,255,0.82)] text-white text-[10px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95"
             >
@@ -1187,7 +1275,7 @@ function VibraShell() {
                 type="button"
                 onClick={() => {
                   setRequestedLibrarySection('mymusic');
-                  setActiveTab('library');
+                  navigateToTab('library');
                 }}
                 className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0 transition-colors"
               >
@@ -1198,50 +1286,64 @@ function VibraShell() {
           )}
 
           <Suspense fallback={<PageRouteFallback />}>
-            {activeTab === 'home' && (
-              <HomePage
+            {sharedPlaylistActive ? (
+              <SharedPlaylistView
+                data={sharedPlaylistData}
+                loading={sharedPlaylistLoading}
+                error={sharedPlaylistError}
+                onClose={closeSharedPlaylist}
                 onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
-                onNavigate={setActiveTab}
+                onShare={(pl) => setShareModalPlaylist(pl)}
               />
-            )}
-            {activeTab === 'explore' && (
-              <ExplorePage
-                onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
-                onRunSearchQuery={runSearchQuery}
-              />
-            )}
-            {activeTab === 'search' && (
-              <SearchPage
-                initialQuery={pendingSearchQuery}
-                onConsumeInitialQuery={() => setPendingSearchQuery(undefined)}
-                onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
-              />
-            )}
-            {activeTab === 'library' && (
-              <LibraryPage
-                onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
-                onAddToOfflinePlaylist={(t) => setOfflinePlaylistModalTrack(t)}
-                onRunSearchQuery={runSearchQuery}
-                onNavigate={setActiveTab}
-                requestedSection={requestedLibrarySection}
-                onConsumeRequestedSection={() => setRequestedLibrarySection(null)}
-                requestedPlaylistId={requestedPlaylistId}
-                onConsumeRequestedPlaylistId={() => setRequestedPlaylistId(null)}
-              />
-            )}
-            {activeTab === 'favourites' && (
-              <FavouritesPage
-                onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
-                onNavigate={setActiveTab}
-              />
-            )}
-            {activeTab === 'artist' && (
-              <ArtistPage
-                artistName={selectedArtist?.name || 'Arijit Singh'}
-                seedTrack={selectedArtist?.seedTrack}
-                onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
-                onBack={closeArtistPage}
-              />
+            ) : (
+              <>
+                {activeTab === 'home' && (
+                  <HomePage
+                    onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
+                    onNavigate={navigateToTab}
+                  />
+                )}
+                {activeTab === 'explore' && (
+                  <ExplorePage
+                    onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
+                    onRunSearchQuery={runSearchQuery}
+                  />
+                )}
+                {activeTab === 'search' && (
+                  <SearchPage
+                    initialQuery={pendingSearchQuery}
+                    onConsumeInitialQuery={() => setPendingSearchQuery(undefined)}
+                    onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
+                  />
+                )}
+                {activeTab === 'library' && (
+                  <LibraryPage
+                    onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
+                    onAddToOfflinePlaylist={(t) => setOfflinePlaylistModalTrack(t)}
+                    onRunSearchQuery={runSearchQuery}
+                    onNavigate={navigateToTab}
+                    requestedSection={requestedLibrarySection}
+                    onConsumeRequestedSection={() => setRequestedLibrarySection(null)}
+                    requestedPlaylistId={requestedPlaylistId}
+                    onConsumeRequestedPlaylistId={() => setRequestedPlaylistId(null)}
+                    onSharePlaylist={(pl) => setShareModalPlaylist(pl)}
+                  />
+                )}
+                {activeTab === 'favourites' && (
+                  <FavouritesPage
+                    onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
+                    onNavigate={navigateToTab}
+                  />
+                )}
+                {activeTab === 'artist' && (
+                  <ArtistPage
+                    artistName={selectedArtist?.name || 'Arijit Singh'}
+                    seedTrack={selectedArtist?.seedTrack}
+                    onAddToPlaylist={(t) => setPlaylistModalTrack(t)}
+                    onBack={closeArtistPage}
+                  />
+                )}
+              </>
             )}
           </Suspense>
         </main>
@@ -1263,7 +1365,7 @@ function VibraShell() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setActiveTab(item.id)}
+              onClick={() => navigateToTab(item.id)}
               className={`relative h-[56px] flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
                 active ? item.activeMobile : 'text-slate-400 hover:text-white'
               }`}
@@ -1304,15 +1406,29 @@ function VibraShell() {
         </Suspense>
       )}
 
+      {/* Share Playlist Link & Card Export Modal */}
+      {shareModalPlaylist && (
+        <Suspense fallback={null}>
+          <SharePlaylistModal
+            playlist={shareModalPlaylist}
+            onClose={() => setShareModalPlaylist(null)}
+          />
+        </Suspense>
+      )}
+
+      {/* One-Time Google Sign-In Backup Prompt */}
+      <SignInBackupModal />
+
       {/* Live Multi-Track Download Percentage Tray */}
       <DownloadProgressTray />
 
       {/* Toast Feedback */}
       {toast && (
         <div
+          key={toast.id}
           role="status"
           aria-live="polite"
-          className="fixed top-[calc(3.75rem+env(safe-area-inset-top,0px))] md:top-18 right-3 sm:right-4 z-50 px-4 py-2.5 rounded-xl bg-[#140F24] border border-[#A78BFA]/30 text-xs font-medium text-white shadow-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md break-words"
+          className="vibra-toast-enter fixed top-[calc(3.75rem+env(safe-area-inset-top,0px))] md:top-18 right-3 sm:right-4 z-50 px-4 py-2.5 rounded-xl bg-[#140F24] border border-[#A78BFA]/35 text-xs font-medium text-white shadow-[0_16px_40px_-10px_rgba(0,0,0,0.85),0_0_24px_-12px_rgba(157,122,255,0.6)] max-w-[calc(100vw-1.5rem)] sm:max-w-md break-words"
         >
           {toast.text}
         </div>

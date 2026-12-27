@@ -110,6 +110,56 @@
         }
       },
       "required": ["uid", "id", "name", "description", "tracks", "createdAtClient", "updatedAtClient", "createdAt", "updatedAt"]
+    },
+    "SharedPlaylist": {
+      "title": "SharedPlaylist",
+      "description": "Publicly readable playlist snapshot accessible only by exact shareId (no email/PII stored).",
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "tracks": {
+          "type": "array",
+          "description": "Bounded list of shared playlist track objects (max 200)."
+        },
+        "trackCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["shareId", "ownerUid", "name", "description", "tracks", "trackCount", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -124,6 +174,10 @@
     "/users/{userId}/playlists/{playlistId}": {
       "schema": { "$ref": "#/entities/UserPlaylist" },
       "description": "User-owned cloud-synced playlists."
+    },
+    "/sharedPlaylists/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedPlaylist" },
+      "description": "Shareable playlist links readable by exact shareId (list disabled, no PII stored)."
     }
   }
 }

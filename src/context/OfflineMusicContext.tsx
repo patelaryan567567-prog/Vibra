@@ -24,6 +24,7 @@ import {
   scanDirectoryHandleRecursively,
 } from '../utils/offlineMusicDb';
 import { useLibrary } from './LibraryContext';
+import { requestOneTimeSignInPrompt } from '../utils/signInPrompt';
 
 const OFFLINE_PLAYLISTS_KEY = 'vibra_offline_playlists_v1';
 const STORAGE_GRANTED_KEY = 'vibra_storage_permission_granted_v1';
@@ -358,6 +359,7 @@ export function OfflineMusicProvider({ children }: { children: React.ReactNode }
           ? `Downloading "${track.title}" to Device & My Music...`
           : `Saving "${track.title}" to My Music...`
       );
+      requestOneTimeSignInPrompt('your library and saved songs');
       let succeeded = false;
       try {
         await requestPersistentBrowserStorage();
@@ -440,6 +442,7 @@ export function OfflineMusicProvider({ children }: { children: React.ReactNode }
       });
 
       let succeeded = false;
+      requestOneTimeSignInPrompt('your library and saved songs');
       try {
         await requestPersistentBrowserStorage();
         const saved = await saveDirectAudioUrlOffline(cleanedUrl, {
@@ -674,6 +677,7 @@ export function OfflineMusicProvider({ children }: { children: React.ReactNode }
       });
 
       showToast(`Starting download for "${label}" (${uniqueTracks.length} songs)...`);
+      requestOneTimeSignInPrompt('your playlists and saved songs');
 
       try {
         for (const track of uniqueTracks) {

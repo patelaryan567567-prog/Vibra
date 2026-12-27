@@ -25,6 +25,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Share2,
   ShieldCheck,
   Shuffle,
   Trash2,
@@ -66,6 +67,7 @@ interface LibraryPageProps {
   onConsumeRequestedSection?: () => void;
   requestedPlaylistId?: string | null;
   onConsumeRequestedPlaylistId?: () => void;
+  onSharePlaylist?: (playlist: Playlist) => void;
 }
 
 function formatTotalListeningTime(totalSeconds: number): string {
@@ -85,6 +87,7 @@ export function LibraryPage({
   onConsumeRequestedSection,
   requestedPlaylistId,
   onConsumeRequestedPlaylistId,
+  onSharePlaylist,
 }: LibraryPageProps) {
   const confirm = useConfirm();
   const {
@@ -1888,6 +1891,16 @@ export function LibraryPage({
                                 )}
                               </button>
                             )}
+                            {onSharePlaylist && (
+                              <button
+                                type="button"
+                                onClick={() => onSharePlaylist(selectedPlaylist)}
+                                className="h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-[#9D7AFF]/22 border border-white/[0.1] hover:border-[#C4B5FD]/45 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                              >
+                                <Share2 className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                                <span>Share</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1979,7 +1992,7 @@ export function LibraryPage({
                   return (
                     <div
                       key={pl.id}
-                      className="group rounded-2xl border border-white/[0.07] hover:border-[#A78BFA]/40 bg-[#0F0B19] hover:bg-gradient-to-r hover:from-[#9D7AFF]/12 hover:to-[#140F24] p-3 transition-all"
+                      className="group rounded-2xl border border-white/[0.07] hover:border-[#A78BFA]/40 bg-[#0F0B19] hover:bg-gradient-to-r hover:from-[#9D7AFF]/12 hover:to-[#140F24] p-3 transition-colors"
                     >
                       {editingPlaylistId === pl.id ? (
                         <form
@@ -2033,6 +2046,17 @@ export function LibraryPage({
                           </button>
 
                           <div className="flex items-center shrink-0">
+                            {onSharePlaylist && (
+                              <button
+                                type="button"
+                                onClick={() => onSharePlaylist(pl)}
+                                aria-label={`Share ${pl.name}`}
+                                title="Share playlist link or card"
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#C4B5FD] hover:text-white hover:bg-[#9D7AFF]/18 transition-colors"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -2190,9 +2214,9 @@ export function LibraryPage({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
               {/* Top Artists */}
-              <div className="lg:col-span-5 rounded-2xl bg-[#11131A] border border-white/[0.07] p-5 space-y-4">
+              <div className="xl:col-span-4 rounded-2xl bg-[#11131A] border border-white/[0.07] p-4 sm:p-5 space-y-4">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4 text-[#7A90FF]" />
                   <h3 className="text-base font-bold text-white">Top Artists</h3>
@@ -2222,7 +2246,7 @@ export function LibraryPage({
               </div>
 
               {/* Most Played Tracks */}
-              <div className="lg:col-span-7 rounded-2xl bg-[#11131A] border border-white/[0.07] p-5 space-y-4">
+              <div className="xl:col-span-8 rounded-2xl bg-[#11131A] border border-white/[0.07] p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Disc3 className="w-4 h-4 text-[#7A90FF]" />
