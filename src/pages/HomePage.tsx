@@ -240,8 +240,8 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
             <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-[#C4B5FD]/80">
               {greeting}
             </p>
-            <h1 className="font-editorial text-[22px] sm:text-3xl font-semibold tracking-tight leading-tight text-white truncate">
-              Your Nightly <span className="italic text-gradient-iris">Soundstage</span>
+            <h1 className="font-editorial text-[18px] min-[390px]:text-[20px] sm:text-3xl font-semibold tracking-tight leading-snug text-white">
+              Your Nightly <span className="italic text-gradient-iris pr-0.5">Soundstage</span>
             </h1>
           </div>
 

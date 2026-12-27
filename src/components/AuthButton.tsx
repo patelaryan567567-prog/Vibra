@@ -41,11 +41,13 @@ export function AuthButton({ variant = 'header' }: AuthButtonProps) {
     authReady,
     signingIn,
     authError,
+    authErrorCode,
     suggestRedirectFallback,
     clearAuthError,
     dismissRedirectFallback,
     signInWithGoogle,
     signInWithGoogleRedirect,
+    resetAuthCache,
     signOutUser,
   } = useAuth();
   const { cloudSyncState, favourites, playlists, syncLibraryNow, showToast } = useLibrary();
@@ -131,13 +133,22 @@ export function AuthButton({ variant = 'header' }: AuthButtonProps) {
             <span className="truncate">{signingIn ? 'Connecting...' : 'Sign in with Google'}</span>
           </button>
           {suggestRedirectFallback && !signingIn && (
-            <button
-              type="button"
-              onClick={() => void signInWithGoogleRedirect()}
-              className="w-full h-8 px-2.5 rounded-lg bg-[#9D7AFF]/15 hover:bg-[#9D7AFF]/25 border border-[#A78BFA]/35 text-[11px] font-medium text-[#E4DCFA] transition-colors"
-            >
-              Popup refreshed? Try Redirect Login
-            </button>
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => void signInWithGoogleRedirect()}
+                className="w-full h-8 px-2.5 rounded-lg bg-[#9D7AFF]/15 hover:bg-[#9D7AFF]/25 border border-[#A78BFA]/35 text-[11px] font-medium text-[#E4DCFA] transition-colors"
+              >
+                Popup refreshed? Try Redirect Login
+              </button>
+              <button
+                type="button"
+                onClick={() => void resetAuthCache()}
+                className="w-full h-7 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-[10.5px] font-medium text-slate-300 transition-colors"
+              >
+                Reset Login Cache
+              </button>
+            </div>
           )}
         </div>
       );
@@ -161,17 +172,22 @@ export function AuthButton({ variant = 'header' }: AuthButtonProps) {
         </button>
 
         {suggestRedirectFallback && !signingIn && (
-          <div className="absolute top-full mt-2 right-0 z-50 w-60 max-w-[calc(100vw-16px)] rounded-xl bg-[#140E24] border border-[#A78BFA]/40 shadow-[0_14px_36px_-10px_rgba(0,0,0,0.9)] p-3 space-y-2">
+          <div className="absolute top-full mt-2 right-0 z-50 w-64 max-w-[calc(100vw-16px)] rounded-xl bg-[#140E24] border border-[#A78BFA]/40 shadow-[0_14px_36px_-10px_rgba(0,0,0,0.9)] p-3 space-y-2">
             <p className="text-[11px] leading-snug text-[#D8D0EB]">
-              Phone refreshed during popup login? Use direct redirect login instead (or open in Chrome).
+              Phone refreshed during login? Try redirect login or reset stale login cache on this device.
             </p>
+            {authErrorCode && (
+              <p className="font-mono-tabular text-[10px] text-[#B8ABD8] truncate">
+                Reason: {authErrorCode}
+              </p>
+            )}
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => void signInWithGoogleRedirect()}
                 className="flex-1 h-8 px-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#9D7AFF] text-[11px] font-semibold text-white transition-colors"
               >
-                Try Redirect Login
+                Redirect Login
               </button>
               <button
                 type="button"
@@ -181,6 +197,13 @@ export function AuthButton({ variant = 'header' }: AuthButtonProps) {
                 Close
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => void resetAuthCache()}
+              className="w-full h-7 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-[10.5px] font-medium text-slate-300 transition-colors"
+            >
+              Reset Login Cache &amp; Reload
+            </button>
           </div>
         )}
       </div>

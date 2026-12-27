@@ -90,11 +90,13 @@ interface AuthContextValue {
   authReady: boolean;
   signingIn: boolean;
   authError: string | null;
+  authErrorCode: string | null;
   suggestRedirectFallback: boolean;
   clearAuthError: () => void;
   dismissRedirectFallback: () => void;
   signInWithGoogle: () => Promise<User | null>;
   signInWithGoogleRedirect: () => Promise<void>;
+  resetAuthCache: () => Promise<void>;
   signOutUser: () => Promise<void>;
 }
 
@@ -159,6 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
   const [suggestRedirectFallback, setSuggestRedirectFallback] = useState(false);
   const redirectCheckedRef = useRef(false);
 
@@ -173,6 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (currentAuthUser) {
         clearAuthAttempt();
+        setAuthErrorCode(null);
         setSuggestRedirectFallback(false);
       } else {
         const pendingAttempt = readAuthAttempt();
@@ -180,12 +184,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           clearAuthAttempt();
           setSuggestRedirectFallback(true);
           if (pendingAttempt.mode === 'popup') {
+            setAuthErrorCode('popup-tab-reloaded');
             setAuthError(
-              'Your phone refreshed the page during login. Tap "Try Redirect Sign-In" to finish logging in.'
+              'Your phone refreshed the page during login. Tap "Try Redirect Login" or allow pop-ups in Chrome.'
             );
           } else {
+            setAuthErrorCode('redirect-storage-blocked');
             setAuthError(
-              'Mobile browser blocked login cookies after redirect. Open VIBRA in Chrome or Safari and try again.'
+              'Your browser blocked login cookies after redirect. Allow third-party cookies in Chrome and try again.'
             );
           }
         }
@@ -218,6 +224,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSigningIn(true);
       }
 
+      const redirectTimeout = window.setTimeout(() => {
+        if (!active || redirectDone) return;
+        setSigningIn(false);
+        redirectDone = true;
+        finishInitIfReady();
+      }, 4500);
+
       getRedirectResult(auth)
         .then(async (cred) => {
           if (!active) return;
@@ -225,6 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             currentAuthUser = cred.user;
             setUser(cred.user);
             clearAuthAttempt();
+            setAuthErrorCode(null);
             setSuggestRedirectFallback(false);
             try {
               await ensureUserProfileDoc(cred.user);
@@ -238,10 +252,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const code = getAuthErrorCode(error);
           if (code && code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
             clearAuthAttempt();
+            setAuthErrorCode(code);
+            setSuggestRedirectFallback(true);
             setAuthError(formatAuthError(code));
           }
         })
         .finally(() => {
+          window.clearTimeout(redirectTimeout);
           if (!active) return;
           setSigningIn(false);
           redirectDone = true;
@@ -259,19 +276,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
-  const dismissRedirectFallback = useCallback(() => setSuggestRedirectFallback(false), []);
+  const dismissRedirectFallback = useCallback(() => {
+    setSuggestRedirectFallback(false);
+    setAuthErrorCode(null);
+  }, []);
+
+  const resetAuthCache = useCallback(async (): Promise<void> => {
+    clearAuthAttempt();
+    setAuthError(null);
+    setAuthErrorCode(null);
+    try {
+      for (const store of [localStorage, sessionStorage]) {
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < store.length; i += 1) {
+          const k = store.key(i);
+          if (k && (k.startsWith('firebase:') || k.startsWith('vibra_auth_'))) {
+            keysToRemove.push(k);
+          }
+        }
+        for (const k of keysToRemove) store.removeItem(k);
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+    try {
+      if ('caches' in window) {
+        const names = await caches.keys();
+        await Promise.all(
+          names
+            .filter((n) => n.startsWith('vibra-offline-shell'))
+            .map((n) => caches.delete(n))
+        );
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {
+      // ignore SW/cache cleanup errors
+    }
+    window.location.reload();
+  }, []);
 
   const signInWithGoogleRedirect = useCallback(async (): Promise<void> => {
     setSigningIn(true);
     setAuthError(null);
+    setAuthErrorCode(null);
     setSuggestRedirectFallback(false);
     writeAuthAttempt('redirect');
     try {
       await signInWithRedirect(auth, googleProvider);
     } catch (error: unknown) {
+      const code = getAuthErrorCode(error);
       clearAuthAttempt();
       setSigningIn(false);
-      setAuthError(formatAuthError(getAuthErrorCode(error)));
+      setAuthErrorCode(code || 'redirect-failed');
+      setSuggestRedirectFallback(true);
+      setAuthError(formatAuthError(code));
     }
   }, []);
 
@@ -356,11 +417,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authReady,
       signingIn,
       authError,
+      authErrorCode,
       suggestRedirectFallback,
       clearAuthError,
       dismissRedirectFallback,
       signInWithGoogle,
       signInWithGoogleRedirect,
+      resetAuthCache,
       signOutUser,
     }),
     [
@@ -368,11 +431,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authReady,
       signingIn,
       authError,
+      authErrorCode,
       suggestRedirectFallback,
       clearAuthError,
       dismissRedirectFallback,
       signInWithGoogle,
       signInWithGoogleRedirect,
+      resetAuthCache,
       signOutUser,
     ]
   );

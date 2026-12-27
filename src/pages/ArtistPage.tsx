@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
-  Compass,
   Disc3,
   Download,
   Flame,
@@ -15,7 +14,6 @@ import {
   Music2,
   Play,
   PlusCircle,
-  Radio,
   RefreshCw,
   Search,
   Shuffle,
@@ -151,7 +149,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
     isBatchDownloading,
     batchDownloadState,
   } = useOfflineMusic();
-  const { playTrack, startTrackRadio } = usePlayer();
+  const { playTrack } = usePlayer();
   const { playOfflineTrack } = useOfflinePlayer();
 
   const [profile, setProfile] = useState<ArtistProfileResponse | null>(null);
@@ -568,13 +566,6 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
     }
   };
 
-  const handleArtistRadio = () => {
-    const radioSeed = playableQueue[0] || allCatalogTracks[0] || savedInLibraryTracks[0] || seedTrack;
-    if (radioSeed && !radioSeed.isOffline) {
-      startTrackRadio(radioSeed);
-    }
-  };
-
   const handleDownloadTopSongs = () => {
     if (downloadableTracks.length === 0) return;
     void batchDownloadTracks(
@@ -590,31 +581,29 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
     <div className="space-y-7 pb-10">
       {/* Top Action Bar & Popular Singers Quick Switcher */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2.5 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onBack}
-              className="min-h-[40px] px-3.5 rounded-xl bg-[#11131A] hover:bg-[#181B26] border border-white/10 text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+              className="h-9 sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-xl bg-[#11131A] hover:bg-[#181B26] border border-white/10 text-[11px] sm:text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>Back</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowAllSingersDirectory((prev) => !prev)}
-              className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
+              className={`h-9 sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-xl border text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 transition-colors ${
                 showAllSingersDirectory
                   ? 'bg-[#4F6BFF] border-[#4F6BFF] text-white'
                   : 'bg-[#11131A] hover:bg-[#181B26] border-white/10 text-slate-200 hover:text-white'
               }`}
             >
-              <Mic2 className="w-3.5 h-3.5 text-[#7A90FF]" />
+              <Mic2 className="w-3.5 h-3.5 text-[#7A90FF] shrink-0" />
               <span>
-                {showAllSingersDirectory
-                  ? 'Hide Singers Directory'
-                  : `Browse All ${FEATURED_ARTISTS.length} Popular Singers`}
+                {showAllSingersDirectory ? 'Hide Singers' : 'All Popular Singers'}
               </span>
             </button>
           </div>
@@ -623,10 +612,10 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
             <button
               type="button"
               onClick={() => void loadProfile()}
-              className="min-h-[40px] px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="h-9 sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] sm:text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Reset Starter Catalog</span>
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+              <span>Reset</span>
             </button>
           )}
         </div>
@@ -773,21 +762,6 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                   </button>
                 </>
               )}
-
-              {isOnline &&
-                (allCatalogTracks[0] ||
-                  savedInLibraryTracks[0] ||
-                  (seedTrack && !seedTrack.isOffline)) && (
-                  <button
-                    type="button"
-                    onClick={handleArtistRadio}
-                    className="h-8 px-2.5 sm:h-10 sm:px-4 rounded-full bg-[#120D1F]/85 hover:bg-[#1A122E] border border-white/[0.14] text-slate-100 text-[11px] sm:text-xs font-medium inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
-                  >
-                    <Radio className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#C4B5FD]" />
-                    <span className="sm:hidden">Radio</span>
-                    <span className="hidden sm:inline">Artist Radio</span>
-                  </button>
-                )}
 
               {isOnline && downloadableTracks.length > 0 && (
                 <button
@@ -1016,15 +990,6 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                         </button>
                       </>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab(section.id)}
-                      className="h-9 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 text-slate-200 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                    >
-                      <Compass className="w-3.5 h-3.5 text-[#7A90FF]" />
-                      <span>Open Tab</span>
-                    </button>
                   </div>
                 </div>
 
@@ -1048,9 +1013,9 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                   </div>
                 )}
 
-                {/* Per-Category Expand + Independent "Load More New <Category> Songs" Controls */}
-                <div className="pt-1 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.06]">
-                  <div className="flex items-center gap-2">
+                {/* Per-Category Expand + Load More Controls */}
+                <div className="pt-2 flex flex-nowrap items-center justify-between gap-2 border-t border-white/[0.06]">
+                  <div className="flex items-center gap-2 shrink-0">
                     {sectionTracks.length > 6 && (
                       <button
                         type="button"
@@ -1062,11 +1027,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                         }
                         className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                       >
-                        <span>
-                          {isSectionExpanded
-                            ? 'Collapse List'
-                            : `Show All ${sectionTracks.length} Loaded`}
-                        </span>
+                        <span>{isSectionExpanded ? 'Collapse' : 'Show All'}</span>
                       </button>
                     )}
                   </div>
@@ -1076,17 +1037,17 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                       type="button"
                       onClick={() => void handleLoadMoreForCategory(section.id)}
                       disabled={isCatLoading}
-                      className="min-h-[38px] px-4 rounded-xl bg-[#4F6BFF]/15 hover:bg-[#4F6BFF]/25 border border-[#4F6BFF]/40 text-xs font-semibold text-white inline-flex items-center gap-2 whitespace-nowrap transition-colors disabled:opacity-50"
+                      className="h-9 px-4 rounded-xl bg-[#4F6BFF]/15 hover:bg-[#4F6BFF]/25 border border-[#4F6BFF]/40 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                     >
                       {isCatLoading ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-[#7A90FF]" />
-                          <span>Loading New {section.shortName} Songs...</span>
+                          <span>Loading...</span>
                         </>
                       ) : (
                         <>
                           <PlusCircle className="w-3.5 h-3.5 text-[#7A90FF]" />
-                          <span>Load More {section.shortName} Songs (+New)</span>
+                          <span>Load More</span>
                         </>
                       )}
                     </button>
@@ -1134,7 +1095,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                       ) : (
                         <PlusCircle className="w-3.5 h-3.5 text-[#7A90FF]" />
                       )}
-                      <span>Load More Songs (+New)</span>
+                      <span>Load More</span>
                     </button>
                   )}
                 </div>
@@ -1156,21 +1117,19 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                 ))}
               </div>
 
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06]">
-                {filterByQuery(allCatalogTracks).length > 12 && (
+              <div className="pt-2 flex flex-nowrap items-center justify-between gap-2 border-t border-white/[0.06]">
+                {filterByQuery(allCatalogTracks).length > 12 ? (
                   <button
                     type="button"
                     onClick={() =>
                       setExpandedMoodSections((prev) => ({ ...prev, all: !prev.all }))
                     }
-                    className="h-10 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+                    className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                   >
-                    <span>
-                      {expandedMoodSections.all
-                        ? 'Collapse List'
-                        : `View All ${filterByQuery(allCatalogTracks).length} Loaded Songs`}
-                    </span>
+                    <span>{expandedMoodSections.all ? 'Collapse' : 'Show All'}</span>
                   </button>
+                ) : (
+                  <span />
                 )}
 
                 {isOnline && (
@@ -1178,17 +1137,17 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                     type="button"
                     onClick={() => void handleLoadMoreForCategory('all')}
                     disabled={Boolean(loadingByCategory.all)}
-                    className="min-h-[42px] px-5 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors disabled:opacity-50"
+                    className="h-9 px-4 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                   >
                     {loadingByCategory.all ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Loading new songs by {displayName}...</span>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Loading...</span>
                       </>
                     ) : (
                       <>
-                        <PlusCircle className="w-4 h-4" />
-                        <span>Load More {displayName} Songs (+New Batch)</span>
+                        <PlusCircle className="w-3.5 h-3.5" />
+                        <span>Load More</span>
                       </>
                     )}
                   </button>
@@ -1291,7 +1250,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                   ) : (
                     <PlusCircle className="w-3.5 h-3.5 text-[#7A90FF]" />
                   )}
-                  <span>Load More (+New Songs)</span>
+                  <span>Load More</span>
                 </button>
               )}
             </div>
@@ -1366,11 +1325,7 @@ export function ArtistPage({ artistName, seedTrack, onAddToPlaylist, onBack }: A
                 ) : (
                   <>
                     <PlusCircle className="w-4 h-4" />
-                    <span>
-                      Load More{' '}
-                      {ARTIST_SONG_CATEGORIES.find((c) => c.id === activeTab)?.shortLabel || ''}{' '}
-                      Songs ({activeCategoryTracks.length} loaded so far)
-                    </span>
+                    <span>Load More</span>
                   </>
                 )}
               </button>
