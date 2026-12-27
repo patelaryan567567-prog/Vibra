@@ -1,5 +1,7 @@
 import type { CategoryId, IndiaLanguageFilter } from '../types/music';
 import heroStudioImg from '../assets/images/hero_vibra_studio_1794628543170.jpg';
+import indiaHeroVibeImg from '../assets/images/india_hero_vibe_bg_1798372497291.jpg';
+import exploreVinylVibeImg from '../assets/images/explore_neon_vinyl_vibe_1798372497361.jpg';
 import moodTrendingImg from '../assets/images/mood_trending_now_1794628541996.jpg';
 import moodEnergeticImg from '../assets/images/mood_energetic_vibes_1794628542257.jpg';
 import moodSadImg from '../assets/images/mood_sad_emotional_1794628542169.jpg';
@@ -15,6 +17,8 @@ export interface CategoryMeta {
 }
 
 export const HERO_BANNER_IMAGE = heroStudioImg;
+export const INDIA_HERO_VIBE_IMAGE = indiaHeroVibeImg;
+export const EXPLORE_VIBE_IMAGE = exploreVinylVibeImg;
 
 export const INDIA_LANGUAGE_OPTIONS: Array<{
   id: IndiaLanguageFilter;

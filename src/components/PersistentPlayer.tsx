@@ -6,7 +6,6 @@ import {
   Check,
   ChevronDown,
   Download,
-  Headphones,
   Heart,
   ListMusic,
   Loader2,
@@ -16,7 +15,6 @@ import {
   Pause,
   Play,
   PlusSquare,
-  Radio,
   Repeat,
   Repeat1,
   Shuffle,
@@ -37,6 +35,7 @@ import type { Track } from '../types/music';
 import { useAmbientColor } from '../utils/ambientColor';
 import { formatSeconds, parseDurationLabel } from '../utils/format';
 import { LyricsPanel } from './LyricsPanel';
+import { AudioBeats } from './AudioBeats';
 
 interface PersistentPlayerProps {
   onAddToPlaylist: (track: Track) => void;
@@ -56,11 +55,9 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
     repeatMode,
     isShuffle,
     isRadioMode,
-    isLoadingRadio,
     isExpanded,
     isVideoMode,
     isQueueOpen,
-    isBackgroundPlay,
     relatedTracks,
     isLoadingRelated,
     playerError,
@@ -68,7 +65,6 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
     clearBackgroundBlockedHint,
     playerHostRef,
     playTrack,
-    startTrackRadio,
     addToQueue,
     removeFromQueue,
     moveQueueItem,
@@ -83,8 +79,6 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
     toggleMute,
     cycleRepeat,
     toggleShuffle,
-    toggleRadioMode,
-    toggleBackgroundPlay,
     setIsExpanded,
     mobilePlayerView: mobileView,
     setMobilePlayerView: setMobileView,
@@ -113,13 +107,26 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
   useEffect(() => {
     if (!isExpanded) {
       setMobileView('player');
+      return;
     }
-  }, [isExpanded, setMobileView]);
+    if (!currentTrack) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isExpanded, currentTrack, setMobileView]);
 
+  const trackKnownDuration =
+    currentTrack?.durationSeconds && currentTrack.durationSeconds > 0
+      ? currentTrack.durationSeconds
+      : parseDurationLabel(currentTrack?.duration);
   const effectiveDuration =
-    duration > 0
-      ? duration
-      : currentTrack?.durationSeconds || parseDurationLabel(currentTrack?.duration);
+    trackKnownDuration > 0 && (duration <= 0 || duration < trackKnownDuration * 0.85)
+      ? trackKnownDuration
+      : duration > 0
+        ? duration
+        : trackKnownDuration;
   const progressPct =
     effectiveDuration > 0 ? Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100)) : 0;
   const effectiveVolumePct = isMuted ? 0 : Math.min(100, Math.max(0, volume));
@@ -210,49 +217,22 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
               >
                 Artwork
               </button>
-              <button
-                type="button"
-                onClick={() => setIsVideoMode(true)}
-                className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
-                  isVideoMode ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Tv className="w-3.5 h-3.5" />
-                <span>Video</span>
-              </button>
+              {currentTrack && !currentTrack.id.startsWith('src_') && (
+                <button
+                  type="button"
+                  onClick={() => setIsVideoMode(true)}
+                  className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                    isVideoMode ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Tv className="w-3.5 h-3.5" />
+                  <span>Video</span>
+                </button>
+              )}
             </div>
 
             {currentTrack && (
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={toggleBackgroundPlay}
-                  aria-label={isBackgroundPlay ? 'Turn off background playback' : 'Turn on background playback'}
-                  title={isBackgroundPlay ? 'Background Play On' : 'Background Play Off'}
-                  className={`hidden md:flex min-h-[38px] px-2.5 rounded-xl items-center gap-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    isBackgroundPlay
-                      ? 'bg-[#4F6BFF]/20 text-[#8CA2FF] border border-[#4F6BFF]/40'
-                      : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
-                  }`}
-                >
-                  <Headphones className="w-4 h-4" />
-                  <span>Bg Play</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleRadioMode}
-                  aria-label={isRadioMode ? 'Turn off Infinite Radio' : 'Turn on Infinite Radio'}
-                  title={isRadioMode ? 'Infinite Radio On' : 'Infinite Radio Off'}
-                  className={`hidden md:flex min-h-[38px] px-2.5 rounded-xl items-center gap-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    isRadioMode
-                      ? 'bg-[#4F6BFF]/20 text-[#8CA2FF] border border-[#4F6BFF]/40'
-                      : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
-                  }`}
-                >
-                  <Radio className={`w-4 h-4 ${isLoadingRadio ? 'animate-spin' : ''}`} />
-                  <span>Radio</span>
-                </button>
-
                 <button
                   type="button"
                   disabled={isDownloadingOffline}
@@ -406,7 +386,9 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                       alt=""
                       aria-hidden="true"
                       referrerPolicy="no-referrer"
-                      className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-35 scale-110"
+                      className={`absolute inset-0 w-full h-full object-cover blur-2xl scale-110 transition-opacity duration-500 ${
+                        isPlaying && !isBuffering ? 'opacity-50 vibra-beat-glow' : 'opacity-30'
+                      }`}
                     />
                     <img
                       src={currentTrack.thumbnailHigh || currentTrack.thumbnail}
@@ -414,15 +396,32 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                       referrerPolicy="no-referrer"
                       className="absolute inset-0 z-10 w-full h-full object-cover"
                     />
-                    <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                    <button
-                      type="button"
-                      onClick={() => setIsVideoMode(true)}
-                      className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 z-20 px-3 py-1.5 rounded-xl bg-black/80 hover:bg-black/95 border border-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5 backdrop-blur-md transition-colors whitespace-nowrap shadow-lg"
-                    >
-                      <Tv className="w-3.5 h-3.5 text-[#8CA2FF]" />
-                      <span>Switch to Video</span>
-                    </button>
+                    <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+
+                    {/* Live Animated Music Beats Visualizer */}
+                    <div className="absolute inset-x-0 bottom-0 z-10 pb-3 sm:pb-4 pt-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent flex flex-col justify-end">
+                      <div className="pr-36 sm:pr-44 overflow-hidden">
+                        <AudioBeats
+                          isPlaying={isPlaying}
+                          isBuffering={isBuffering}
+                          variant="stage"
+                          accentGradient={ambient.accentGradient}
+                          accentColor={ambient.hex}
+                          barCount={20}
+                        />
+                      </div>
+                    </div>
+
+                    {!currentTrack.id.startsWith('src_') && (
+                      <button
+                        type="button"
+                        onClick={() => setIsVideoMode(true)}
+                        className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 z-20 px-3 py-1.5 rounded-xl bg-black/80 hover:bg-black/95 border border-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5 backdrop-blur-md transition-colors whitespace-nowrap shadow-lg"
+                      >
+                        <Tv className="w-3.5 h-3.5 text-[#8CA2FF]" />
+                        <span>Switch to Video</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -1012,53 +1011,6 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                       {effectiveVolumePct}%
                     </span>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => startTrackRadio(currentTrack)}
-                    className="hidden sm:inline-flex h-9 px-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-white items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                  >
-                    <Radio className="w-3.5 h-3.5 text-[#8CA2FF]" />
-                    <span>Song Mix</span>
-                  </button>
-                </div>
-
-                {/* Mobile Quick Utility Row (< 640px) */}
-                <div className="sm:hidden grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={toggleBackgroundPlay}
-                    className={`min-h-[38px] px-2 py-1 rounded-xl flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors border ${
-                      isBackgroundPlay
-                        ? 'bg-[#4F6BFF]/20 text-[#8CA2FF] border-[#4F6BFF]/40'
-                        : 'bg-[#090A0F] text-slate-300 border-white/[0.08] hover:text-white'
-                    }`}
-                  >
-                    <Headphones className="w-3.5 h-3.5" />
-                    <span>Bg Play</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={toggleRadioMode}
-                    className={`min-h-[38px] px-2 py-1 rounded-xl flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors border ${
-                      isRadioMode
-                        ? 'bg-[#4F6BFF]/20 text-[#8CA2FF] border-[#4F6BFF]/40'
-                        : 'bg-[#090A0F] text-slate-300 border-white/[0.08] hover:text-white'
-                    }`}
-                  >
-                    <Radio className={`w-3.5 h-3.5 ${isLoadingRadio ? 'animate-spin' : ''}`} />
-                    <span>Radio</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => startTrackRadio(currentTrack)}
-                    className="min-h-[38px] px-2 py-1 rounded-xl flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap bg-[#090A0F] text-slate-300 border border-white/[0.08] hover:text-white transition-colors"
-                  >
-                    <Radio className="w-3.5 h-3.5 text-[#8CA2FF]" />
-                    <span>Song Mix</span>
-                  </button>
                 </div>
               </div>
             </div>
@@ -1075,17 +1027,6 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
               <h4 className="text-sm font-semibold text-white">Queue ({queue.length})</h4>
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={toggleRadioMode}
-                title={isRadioMode ? 'Infinite Radio On' : 'Infinite Radio Off'}
-                aria-label="Toggle Infinite Radio"
-                className={`p-1.5 rounded-lg transition-colors ${
-                  isRadioMode ? 'text-[#7A90FF] bg-[#4F6BFF]/15' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Radio className={`w-3.5 h-3.5 ${isLoadingRadio ? 'animate-spin' : ''}`} />
-              </button>
               {queue.length - (currentIndex + 1) >= 2 && (
                 <button
                   type="button"
@@ -1271,22 +1212,22 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
       {currentTrack && !isExpanded && (
         <div
           style={{ borderTopColor: ambient.glowStrong }}
-          className="fixed bottom-[56px] md:bottom-0 left-0 md:left-[76px] lg:left-56 xl:left-64 right-0 z-40 bg-[#0E1017]/98 backdrop-blur-xl border-t shadow-[0_-8px_30px_rgba(0,0,0,0.65)] transition-colors duration-500"
+          className="fixed bottom-[56px] md:bottom-0 left-0 md:left-[76px] lg:left-56 xl:left-64 right-0 z-40 bg-gradient-to-r from-[#160A2B]/96 via-[#110822]/96 to-[#081A28]/96 backdrop-blur-2xl border-t shadow-[0_-10px_32px_rgba(255,46,151,0.28)] transition-colors duration-500"
         >
           {/* Row 1: Full-Width Interactive Colored Seek Bar with Timestamps */}
           <div className="px-3 sm:px-4 lg:px-6 pt-1.5 pb-0.5 flex items-center gap-2">
-            <span className="font-mono-tabular text-[11px] font-semibold text-[#8CA2FF] min-w-[38px] sm:min-w-[42px] whitespace-nowrap text-right shrink-0">
+            <span className="font-mono-tabular text-[10px] sm:text-[11px] font-bold text-[#7EF9FF] min-w-[34px] sm:min-w-[42px] whitespace-nowrap text-right shrink-0">
               {formatSeconds(currentTime)}
             </span>
-            <div className="relative flex-1 h-4 flex items-center group px-1">
-              <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+            <div className="relative flex-1 h-3.5 sm:h-4 flex items-center group px-1">
+              <div className="w-full h-1 sm:h-1.5 bg-white/15 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full"
                   style={{ width: `${progressPct}%`, background: ambient.accentGradient }}
                 />
               </div>
               <div
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow-[0_0_8px_rgba(79,107,255,0.9)] ring-2 ring-[#4F6BFF] transition-transform group-hover:scale-110"
+                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white shadow-[0_0_12px_rgba(255,46,151,0.95)] ring-2 ring-[#FF2E97] transition-transform group-hover:scale-110"
                 style={{ left: `calc(4px + (100% - 8px) * ${progressPct / 100})` }}
               />
               <input
@@ -1300,19 +1241,19 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
               />
             </div>
-            <span className="font-mono-tabular text-[11px] font-medium text-slate-300 min-w-[38px] sm:min-w-[42px] whitespace-nowrap shrink-0">
+            <span className="font-mono-tabular text-[10px] sm:text-[11px] font-medium text-slate-400 min-w-[34px] sm:min-w-[42px] whitespace-nowrap shrink-0">
               {formatSeconds(effectiveDuration)}
             </span>
           </div>
 
           {/* Row 2: Track Info (Left), Transport Controls (Center), Sound/Volume & Actions (Right) */}
-          <div className="h-[54px] sm:h-[58px] px-3 sm:px-4 lg:px-6 pb-1 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4">
-            {/* Left: Track Artwork & Info — overflow-hidden prevents any icon from bleeding into Center controls */}
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden pr-1">
+          <div className="h-[52px] sm:h-[58px] px-3 sm:px-4 lg:px-6 pb-1 flex items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
+            {/* Left: Track Artwork & Info — Full readable width on phone screens */}
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setIsExpanded(true)}
-                className="relative w-10 h-10 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-lg overflow-hidden bg-[#181B26] shrink-0 group"
+                className="relative w-10 h-10 lg:w-11 lg:h-11 rounded-lg overflow-hidden bg-[#171B26] ring-1 ring-white/10 shrink-0 group"
                 aria-label="Expand player"
               >
                 {currentTrack.thumbnail ? (
@@ -1327,22 +1268,31 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                     <Music2 className="w-5 h-5" />
                   </div>
                 )}
+                <div className="absolute inset-x-0 bottom-0 flex justify-center pb-0.5 pointer-events-none">
+                  <AudioBeats
+                    isPlaying={isPlaying}
+                    isBuffering={isBuffering}
+                    variant="mini"
+                    accentGradient={ambient.accentGradient}
+                    accentColor={ambient.hex}
+                    barCount={4}
+                  />
+                </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsExpanded(true)}
-                className="min-w-[72px] flex-1 text-left overflow-hidden"
+                className="min-w-0 flex-1 text-left overflow-hidden"
               >
-                <p className="text-xs sm:text-[13px] lg:text-sm font-semibold text-white truncate leading-snug">
+                <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-semibold text-white truncate leading-snug">
                   {currentTrack.title}
                 </p>
-                <p className="text-[11px] sm:text-xs text-slate-300 truncate">
-                  {currentTrack.artist}
+                <p className="text-[11px] sm:text-xs text-slate-300/90 truncate flex items-center gap-1.5">
+                  <span className="truncate lg:max-w-[55%]">{currentTrack.artist}</span>
                   {nextUpTrack ? (
-                    <span className="hidden lg:inline text-slate-400">
-                      {' '}
-                      · <span className="text-[#8CA2FF] font-medium">Up Next:</span>{' '}
+                    <span className="hidden lg:inline text-slate-400 truncate min-w-0">
+                      · <span className="text-[#98ACFF] font-medium">Up Next:</span>{' '}
                       {nextUpTrack.title}
                     </span>
                   ) : null}
@@ -1367,22 +1317,22 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                   onClick={() => onAddToPlaylist(currentTrack)}
                   aria-label="Add playing song to playlist"
                   title="Add to playlist"
-                  className="hidden xl:flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-[#7A90FF] hover:bg-white/5 transition-colors shrink-0"
+                  className="hidden xl:flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-[#8CA2FF] hover:bg-white/5 transition-colors shrink-0"
                 >
                   <PlusSquare className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Center: Transport Controls (Always Visible & Separated from Left/Right) */}
-            <div className="flex items-center gap-0.5 sm:gap-1 lg:gap-1.5 shrink-0">
+            {/* Center: Transport Controls (Sleek Play + Next on mobile, full transport on sm+) */}
+            <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleShuffle}
                 aria-label="Shuffle"
                 title="Shuffle"
                 className={`hidden md:flex h-8 w-8 lg:h-9 lg:w-9 items-center justify-center rounded-lg transition-colors shrink-0 ${
-                  isShuffle ? 'text-[#8CA2FF] bg-[#4F6BFF]/15' : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  isShuffle ? 'text-[#98ACFF] bg-[#4F6BFF]/15' : 'text-slate-300 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <Shuffle className="w-4 h-4" />
@@ -1393,9 +1343,9 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 onClick={prevTrack}
                 aria-label="Previous"
                 title="Previous"
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/5 shrink-0"
+                className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/5 shrink-0"
               >
-                <SkipBack className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
+                <SkipBack className="w-[18px] h-[18px] fill-current" />
               </button>
 
               <button
@@ -1403,10 +1353,10 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 onClick={togglePlay}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
                 title={isPlaying ? 'Pause' : 'Play'}
-                className="w-9 h-9 sm:w-10 sm:h-10 mx-0.5 rounded-full bg-white text-[#090A0F] hover:scale-105 active:scale-95 flex items-center justify-center shadow-md transition-transform shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-[#07080D] hover:scale-105 active:scale-95 flex items-center justify-center shadow-[0_4px_14px_rgba(255,255,255,0.18)] transition-transform shrink-0"
               >
                 {isBuffering ? (
-                  <span className="w-4 h-4 border-2 border-[#090A0F]/30 border-t-[#090A0F] rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-[#07080D]/30 border-t-[#07080D] rounded-full animate-spin" />
                 ) : isPlaying ? (
                   <Pause className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
                 ) : (
@@ -1419,9 +1369,9 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 onClick={nextTrack}
                 aria-label="Next"
                 title="Next"
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/5 shrink-0"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/[0.06] active:scale-95 transition-all shrink-0"
               >
-                <SkipForward className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
+                <SkipForward className="w-[18px] h-[18px] fill-current" />
               </button>
 
               <button
@@ -1430,15 +1380,15 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 aria-label={`Repeat: ${repeatMode}`}
                 title={`Repeat: ${repeatMode}`}
                 className={`hidden md:flex h-8 w-8 lg:h-9 lg:w-9 items-center justify-center rounded-lg transition-colors shrink-0 ${
-                  repeatMode !== 'off' ? 'text-[#8CA2FF] bg-[#4F6BFF]/15' : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  repeatMode !== 'off' ? 'text-[#98ACFF] bg-[#4F6BFF]/15' : 'text-slate-300 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <RepeatIcon className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Right: Sound/Volume Slider, Radio, Video, Queue, Expand */}
-            <div className="flex items-center justify-end gap-0.5 sm:gap-1 shrink-0">
+            {/* Right: Sound/Volume Slider, Radio, Video, Queue, Expand (Tablet & Desktop; tap title on phone) */}
+            <div className="hidden sm:flex items-center justify-end gap-1 shrink-0">
               {/* Sound / Volume Control */}
               <div className="flex items-center gap-1 sm:px-0.5">
                 <button
@@ -1451,10 +1401,10 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                   {isMuted || volume === 0 ? (
                     <VolumeX className="w-4 h-4 text-rose-400" />
                   ) : (
-                    <Volume2 className="w-4 h-4 text-[#7A90FF]" />
+                    <Volume2 className="w-4 h-4 text-[#8CA2FF]" />
                   )}
                 </button>
-                <div className="hidden sm:flex relative w-14 md:w-20 lg:w-24 xl:w-28 h-5 items-center group px-1">
+                <div className="flex relative w-14 md:w-20 lg:w-24 xl:w-28 h-5 items-center group px-1">
                   <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-[#4F6BFF] to-[#38BDF8]"
@@ -1475,7 +1425,7 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
                 </div>
-                <span className="hidden xl:inline font-mono-tabular text-[11px] font-semibold text-[#8CA2FF] w-8 text-right shrink-0">
+                <span className="hidden xl:inline font-mono-tabular text-[11px] font-semibold text-[#98ACFF] w-8 text-right shrink-0">
                   {effectiveVolumePct}%
                 </span>
               </div>
@@ -1485,35 +1435,25 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 onClick={() => onAddToPlaylist(currentTrack)}
                 aria-label="Add playing song to playlist"
                 title="Add to playlist"
-                className="hidden sm:flex xl:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-[#7A90FF] hover:bg-white/5 transition-colors shrink-0"
+                className="flex xl:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-[#8CA2FF] hover:bg-white/5 transition-colors shrink-0"
               >
                 <PlusSquare className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={toggleRadioMode}
-                aria-label={isRadioMode ? 'Disable Infinite Radio' : 'Enable Infinite Radio'}
-                title={isRadioMode ? 'Infinite Radio: On' : 'Infinite Radio: Off'}
-                className={`hidden lg:flex h-8 w-8 items-center justify-center rounded-lg transition-colors shrink-0 ${
-                  isRadioMode ? 'text-[#8CA2FF] bg-[#4F6BFF]/15' : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                <Radio className={`w-4 h-4 ${isLoadingRadio ? 'animate-spin' : ''}`} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsVideoMode(true);
-                  setIsExpanded(true);
-                }}
-                aria-label="Watch music video"
-                title="Watch music video"
-                className="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition-colors shrink-0"
-              >
-                <Tv className="w-4 h-4" />
-              </button>
+              {!currentTrack.id.startsWith('src_') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsVideoMode(true);
+                    setIsExpanded(true);
+                  }}
+                  aria-label="Watch music video"
+                  title="Watch music video"
+                  className="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition-colors shrink-0"
+                >
+                  <Tv className="w-4 h-4" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1521,7 +1461,7 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 aria-label="Toggle queue"
                 title="Queue"
                 className={`h-8 w-8 flex items-center justify-center rounded-lg transition-colors shrink-0 ${
-                  isQueueOpen ? 'text-[#8CA2FF] bg-[#4F6BFF]/15' : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  isQueueOpen ? 'text-[#98ACFF] bg-[#4F6BFF]/15' : 'text-slate-300 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <ListMusic className="w-4 h-4" />

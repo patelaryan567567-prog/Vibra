@@ -248,15 +248,27 @@ const prewarmRequestedIds = new Set<string>();
 export function getCachedAudioMode(
   videoId: string
 ): ResolvedAudioStream['mode'] | undefined {
-  const hit = getClientCache<ResolvedAudioStream>(`audio_res:${videoId}`);
+  const hit = getClientCache<ResolvedAudioStream>(`audio_res_v2:${videoId}`);
   return hit?.mode;
+}
+
+export function markAudioModeCached(
+  videoId: string,
+  mode: ResolvedAudioStream['mode']
+): void {
+  if (!videoId) return;
+  setClientCache<ResolvedAudioStream>(
+    `audio_res_v2:${videoId}`,
+    { mode },
+    mode === 'youtube' ? 8 * 60 * 1000 : 20 * 60 * 1000
+  );
 }
 
 export async function resolveAudioStream(
   track: Track,
   signal?: AbortSignal
 ): Promise<ResolvedAudioStream> {
-  const cacheKey = `audio_res:${track.id}`;
+  const cacheKey = `audio_res_v2:${track.id}`;
   const hit = getClientCache<ResolvedAudioStream>(cacheKey);
   if (hit) return hit;
 
@@ -282,7 +294,7 @@ export function prewarmTrackAudio(track: Track | null | undefined): void {
   if (track.isOffline || track.offlineTrackId || track.isVideo || track.id.startsWith('dl_') || track.id.startsWith('local_')) {
     return;
   }
-  if (getClientCache<ResolvedAudioStream>(`audio_res:${track.id}`)) return;
+  if (getClientCache<ResolvedAudioStream>(`audio_res_v2:${track.id}`)) return;
   if (prewarmRequestedIds.has(track.id)) return;
 
   prewarmRequestedIds.add(track.id);
@@ -306,7 +318,7 @@ export function prewarmTrackBatch(tracks: Track[]): void {
         !t.id.startsWith('dl_') &&
         !t.id.startsWith('local_') &&
         !prewarmRequestedIds.has(t.id) &&
-        !getClientCache<ResolvedAudioStream>(`audio_res:${t.id}`)
+        !getClientCache<ResolvedAudioStream>(`audio_res_v2:${t.id}`)
     )
     .slice(0, 6);
 
@@ -339,7 +351,7 @@ export function prewarmTrackBatch(tracks: Track[]): void {
       for (const [vid, resolved] of Object.entries(data.results)) {
         if (resolved && resolved.mode) {
           setClientCache(
-            `audio_res:${vid}`,
+            `audio_res_v2:${vid}`,
             resolved,
             resolved.mode === 'youtube' ? 8 * 60 * 1000 : 20 * 60 * 1000
           );

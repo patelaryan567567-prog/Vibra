@@ -4,6 +4,7 @@ import {
   fetchArtistCategorySongs,
   fetchRelatedTracks,
   getCachedAudioMode,
+  markAudioModeCached,
   prewarmTrackBatch,
 } from '../services/api';
 import type { RepeatMode, Track } from '../types/music';
@@ -289,19 +290,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [isMuted, setIsMuted] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [isShuffle, setIsShuffle] = useState(false);
-  const [isRadioMode, setIsRadioMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem('vibra_radio_mode');
-    return saved === null ? true : saved === 'true';
-  });
+  const [isRadioMode, setIsRadioMode] = useState<boolean>(true);
   const [isLoadingRadio, setIsLoadingRadio] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [mobilePlayerView, setMobilePlayerView] = useState<'player' | 'queue' | 'related' | 'lyrics'>('player');
   const [isVideoMode, setIsVideoMode] = useState(false);
   const [isQueueOpen, setIsQueueOpen] = useState(false);
-  const [isBackgroundPlay, setIsBackgroundPlay] = useState<boolean>(() => {
-    const saved = localStorage.getItem('vibra_bg_play');
-    return saved === null ? true : saved === 'true';
-  });
+  const [isBackgroundPlay, setIsBackgroundPlay] = useState<boolean>(true);
   const [relatedTracks, setRelatedTracks] = useState<Track[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
@@ -496,6 +491,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [destroyHls]);
 
   const startYouTubeTrack = useCallback((videoId: string, startSec = 0) => {
+    if (!videoId || videoId.startsWith('src_') || videoId.startsWith('dl_') || videoId.startsWith('local_')) {
+      return;
+    }
     activeEngineRef.current = 'youtube';
     pendingYtSeekSecRef.current = startSec > 0.5 ? startSec : 0;
     if (startSec > 0.5) {
@@ -521,9 +519,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const sameVideoLoaded = loadedYtVideoIdRef.current === videoId;
       loadedYtVideoIdRef.current = videoId;
 
-      if (sameVideoLoaded && startSec > 0.5) {
+      if (sameVideoLoaded) {
         try {
-          ytPlayerRef.current.seekTo(startSec, true);
+          const curYt = ytPlayerRef.current.getCurrentTime() || 0;
+          if (startSec > 0.5 && Math.abs(curYt - startSec) > 2.2) {
+            ytPlayerRef.current.seekTo(startSec, true);
+          } else {
+            pendingYtSeekSecRef.current = 0;
+          }
           if (shouldPlayRef.current && !userPausedRef.current) {
             ytPlayerRef.current.playVideo();
           }
@@ -605,11 +608,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         track.durationSeconds && track.durationSeconds > 0
           ? track.durationSeconds
           : parseDurationLabel(track.duration);
-      if (initialDur > 0) {
-        expectedDurationRef.current = initialDur;
-        durationRef.current = initialDur;
-        setDuration(initialDur);
-      }
+      expectedDurationRef.current = initialDur;
+      durationRef.current = initialDur;
+      setDuration(initialDur);
 
       // Hold audio muted while jumping directly to resumeSec so 0:00 never blasts briefly
       audio.muted = hasResumeSeek ? true : isMutedRef.current;
@@ -1610,7 +1611,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
         if (
           !isSilentWarmupRef.current &&
-          (a.ended || (Number.isFinite(a.duration) && a.duration > 5 && a.currentTime >= a.duration - 0.25))
+          (a.ended ||
+            (Number.isFinite(a.duration) &&
+              a.duration > 5 &&
+              (expectedDurationRef.current <= 0 || a.duration >= expectedDurationRef.current * 0.85) &&
+              a.currentTime >= a.duration - 0.25))
         ) {
           handleTrackEnd();
           return;
@@ -1699,7 +1704,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (!isSilentWarmupRef.current && !a.src.startsWith('data:')) {
         const dur = a.duration;
         const cur = a.currentTime;
-        if (a.ended || (Number.isFinite(dur) && dur > 5 && cur >= dur - 0.22)) {
+        const reliableDur =
+          Number.isFinite(dur) &&
+          dur > 5 &&
+          (expectedDurationRef.current <= 0 || dur >= expectedDurationRef.current * 0.85);
+        if (a.ended || (reliableDur && cur >= dur - 0.22)) {
           handleTrackEnd();
           return;
         }
@@ -1755,7 +1764,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               }
             }
           }
-          if (typeof dur === 'number' && dur > 0) setDuration(dur);
+          if (
+            typeof dur === 'number' &&
+            dur > 0 &&
+            (expectedDurationRef.current <= 0 || dur >= expectedDurationRef.current * 0.85)
+          ) {
+            durationRef.current = dur;
+            setDuration(dur);
+          }
 
           if (tickCount % 4 === 0 && 'mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function') {
             const effDur = dur > 0 ? dur : currentTrack?.durationSeconds || 0;
@@ -2388,21 +2404,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     });
   }, [showToast]);
 
-  const toggleBackgroundPlay = useCallback(() => {
-    setIsBackgroundPlay((prev) => {
-      const next = !prev;
-      localStorage.setItem('vibra_bg_play', String(next));
-      if (next && isPlaying) {
-        startWebAudioKeepAlive();
-        pokeBackgroundKeepAlive();
-        void acquirePlaybackWakeLock();
-      } else if (!next) {
-        stopWebAudioKeepAlive();
-        void releasePlaybackWakeLock();
+  const handleSetIsVideoMode = useCallback(
+    (val: boolean) => {
+      const cur = queueRef.current[currentIndexRef.current];
+      if (val && cur && (cur.id.startsWith('src_') || cur.id.startsWith('dl_') || cur.id.startsWith('local_'))) {
+        showToast('Official music video is not available for this audio-only track');
+        setIsVideoMode(false);
+        return;
       }
-      showToast(next ? 'Background continuity & keep-awake enabled' : 'Background continuity paused');
-      return next;
-    });
+      setIsVideoMode(val);
+    },
+    [showToast]
+  );
+
+  const toggleBackgroundPlay = useCallback(() => {
+    setIsBackgroundPlay(true);
+    localStorage.setItem('vibra_bg_play', 'true');
+    if (isPlaying) {
+      startWebAudioKeepAlive();
+      pokeBackgroundKeepAlive();
+      void acquirePlaybackWakeLock();
+    }
+    showToast('Background playback is always active');
   }, [isPlaying, showToast]);
 
   const jumpToQueueIndex = useCallback(
@@ -2616,7 +2639,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       toggleBackgroundPlay,
       setIsExpanded,
       setMobilePlayerView,
-      setIsVideoMode,
+      setIsVideoMode: handleSetIsVideoMode,
       setIsQueueOpen,
       jumpToQueueIndex,
     }),
@@ -2828,18 +2851,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           const a = e.currentTarget;
           const dur = a.duration;
           const expected = expectedDurationRef.current;
-          // Guard against progressive fMP4 chunks reporting partial loaded segment duration (e.g. 12s instead of 4:56)
+          // Guard against progressive fMP4/chunked streams reporting partial buffered duration (e.g. 0:18 / 0:35 instead of 4:17)
           const isReliableDur =
             Number.isFinite(dur) &&
             dur > 5 &&
-            (expected <= 0 || dur >= expected * 0.55 || a.readyState === 4);
+            (expected <= 0 || dur >= expected * 0.85);
           if (isReliableDur) {
             durationRef.current = dur;
             setDuration(dur);
             if (pendingSeekSecRef.current > 0.5) {
               applyPendingAudioSeek(a);
             }
-          } else if (expected > 0 && durationRef.current <= 0) {
+          } else if (expected > 0) {
             durationRef.current = expected;
             setDuration(expected);
           }
@@ -2860,9 +2883,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           const dur =
             Number.isFinite(a.duration) &&
             a.duration > 5 &&
-            (expected <= 0 || a.duration >= expected * 0.55 || a.readyState === 4)
+            (expected <= 0 || a.duration >= expected * 0.85)
               ? a.duration
               : expected || durationRef.current || 0;
+          if (dur > 0 && Math.abs(durationRef.current - dur) > 1) {
+            durationRef.current = dur;
+            setDuration(dur);
+          }
           if (Number.isFinite(cur)) {
             currentTimeRef.current = cur;
             setCurrentTime(cur);
@@ -2950,6 +2977,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             return;
           }
           if (track) {
+            markAudioModeCached(track.id, 'youtube');
             startYouTubeTrack(track.id, resumeAt);
           }
         }}

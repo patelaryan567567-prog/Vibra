@@ -25,6 +25,7 @@ import { usePlayer, type QueueFeedContext } from '../context/PlayerContext';
 import { prewarmTrackAudio } from '../services/api';
 import type { OfflineTrack, Track, TrackResumeInfo } from '../types/music';
 import { formatSeconds } from '../utils/format';
+import { getNeonThemeByKey } from '../utils/neonThemes';
 
 interface TrackActionMenuProps {
   track: Track;
@@ -381,6 +382,7 @@ function TrackActionMenu({
 
 interface TrackCardProps {
   track: Track;
+  accentIndex?: number;
   queueContext?: Track[];
   queueFeedContext?: QueueFeedContext | null;
   onAddToPlaylist: (track: Track) => void;
@@ -389,11 +391,13 @@ interface TrackCardProps {
 
 export const TrackCard = React.memo(function TrackCard({
   track,
+  accentIndex = 0,
   queueContext,
   queueFeedContext,
   onAddToPlaylist,
   timestampLabel,
 }: TrackCardProps) {
+  const neon = getNeonThemeByKey(track.id, accentIndex);
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayer();
   const {
     currentTrack: currentOfflineTrack,
@@ -489,10 +493,35 @@ export const TrackCard = React.memo(function TrackCard({
       onTouchStart={() => {
         if (!isOfflineEntry) prewarmTrackAudio(track);
       }}
-      className="group relative flex flex-col rounded-xl bg-[#11131A] border border-white/[0.07] hover:border-white/[0.15] hover:bg-[#161923] transition-colors p-3"
+      style={{
+        boxShadow: isCurrent
+          ? `0 0 26px -4px ${neon.hex}B0, inset 0 0 20px -10px ${neon.hex}75`
+          : neon.glowShadow,
+      }}
+      className={`group relative overflow-hidden flex flex-col h-full rounded-2xl ${neon.surfaceTint} border ${
+        isCurrent ? 'border-white/60' : neon.borderClass
+      } transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.985] p-2.5 pl-3.5 sm:p-3 sm:pl-4`}
     >
+      {/* Glowing Neon Colored Left & Right Side Strips */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-2.5 left-0 w-[3.5px] rounded-r-full"
+        style={{
+          background: neon.sideBarGradient,
+          boxShadow: `0 0 12px 1px ${neon.hex}`,
+        }}
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-4 right-0 w-[2.5px] rounded-l-full opacity-75 group-hover:opacity-100 transition-opacity"
+        style={{
+          background: neon.sideBarGradient,
+          boxShadow: `0 0 10px 1px ${neon.hex}`,
+        }}
+      />
+
       {/* Artwork / Thumbnail */}
-      <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-[#181B26] mb-3">
+      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#1B0E2E] ring-1 ring-white/15 mb-2.5">
         {!imgError ? (
           <img
             src={track.thumbnail}
@@ -500,11 +529,11 @@ export const TrackCard = React.memo(function TrackCard({
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.05]"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#1B1F2E] to-[#11131A] text-slate-500 p-4">
-            <Music2 className="w-7 h-7 mb-1" />
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#2B1040] to-[#120922] text-slate-300 p-4">
+            <Music2 className="w-7 h-7 mb-1" style={{ color: neon.hex }} />
             <span className="text-[11px] text-center line-clamp-1">{track.artist}</span>
           </div>
         )}
@@ -514,29 +543,42 @@ export const TrackCard = React.memo(function TrackCard({
           type="button"
           onClick={handlePrimaryPlay}
           aria-label={isCurrentPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
-          className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent flex items-end justify-between p-2.5 opacity-95 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+          className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent flex items-end justify-between p-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200"
         >
-          <span className="font-mono-tabular text-[11px] font-medium text-white/90 bg-black/65 px-2 py-0.5 rounded-md backdrop-blur-xs">
+          <span className="font-mono-tabular text-[10px] sm:text-[11px] font-semibold text-white bg-black/70 border border-white/15 px-1.5 py-0.5 rounded-md">
             {track.duration}
           </span>
           <span
-            className={`w-10 h-10 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 ${
+            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-90 ${
               isCurrentPlaying
-                ? 'bg-white text-[#090A0F]'
+                ? 'bg-white text-[#120926] shadow-[0_0_18px_rgba(255,255,255,0.85)]'
                 : isOfflineEntry
-                  ? 'bg-emerald-500 text-white hover:bg-emerald-400'
-                  : 'bg-[#4F6BFF] text-white hover:bg-[#5E78FF]'
+                  ? 'bg-emerald-500 text-white hover:bg-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.75)]'
+                  : neon.playBtnClass
             }`}
           >
-            {isCurrentPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+            {isCurrentPlaying ? (
+              <Pause className="w-4 h-4 fill-current" />
+            ) : (
+              <Play className="w-4 h-4 fill-current ml-0.5" />
+            )}
           </span>
         </button>
 
-        {/* Active track indicator bar */}
+        {/* Active track indicator */}
         {isCurrent && (
           <div
-            className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-medium text-white shadow ${
-              isActiveOffline ? 'bg-emerald-600' : 'bg-[#4F6BFF]'
+            style={
+              !isActiveOffline
+                ? { backgroundColor: neon.hex, boxShadow: `0 0 12px ${neon.hex}` }
+                : undefined
+            }
+            className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide shadow ${
+              isActiveOffline
+                ? 'bg-emerald-500 text-white'
+                : neon.id === 'gold' || neon.id === 'cyan' || neon.id === 'emerald'
+                  ? 'text-[#0B0718]'
+                  : 'text-white'
             }`}
           >
             {isCurrentPlaying ? 'Playing' : 'Paused'}
@@ -545,7 +587,7 @@ export const TrackCard = React.memo(function TrackCard({
 
         {/* Offline / Download Indicator */}
         {dlProgress ? (
-          <div className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-emerald-600/95 text-[11px] font-mono-tabular font-bold text-white shadow flex items-center gap-1">
+          <div className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-emerald-600/95 text-[10px] font-mono-tabular font-bold text-white shadow flex items-center gap-1">
             {dlProgress.phase !== 'done' && <Loader2 className="w-3 h-3 animate-spin" />}
             <span>{dlProgress.percent}%</span>
           </div>
@@ -560,76 +602,104 @@ export const TrackCard = React.memo(function TrackCard({
         {hasResume && (
           <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60 pointer-events-none">
             <div
-              className={`h-full transition-all ${
-                isOfflineEntry ? 'bg-emerald-400' : 'bg-[#4F6BFF]'
-              }`}
-              style={{ width: `${resumePercent}%` }}
+              className="h-full transition-all"
+              style={{
+                width: `${resumePercent}%`,
+                background: isOfflineEntry ? '#34D399' : neon.sideBarGradient,
+              }}
             />
           </div>
         )}
       </div>
 
-      {/* Title & Clean Unboxed Metadata */}
-      <div className="flex items-start justify-between gap-2 min-w-0">
-        <div className="min-w-0 flex-1">
+      {/* Full-Width Title & Clean Unboxed Metadata */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <button
+          type="button"
+          onClick={handlePrimaryPlay}
+          className="w-full text-left focus:outline-none"
+        >
+          <h3
+            className={`text-[13.5px] sm:text-[14.5px] font-bold leading-[1.32] line-clamp-2 break-words transition-colors ${
+              isCurrent
+                ? isActiveOffline
+                  ? 'text-emerald-300'
+                  : neon.activeTextClass
+                : `text-white/95 ${neon.titleHoverClass}`
+            }`}
+          >
+            {track.title}
+          </h3>
+        </button>
+
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] sm:text-[12.5px] text-slate-400">
           <button
             type="button"
-            onClick={handlePrimaryPlay}
-            className="w-full text-left focus:outline-none"
+            onClick={() => openArtistPage(track.artist, isOfflineEntry ? undefined : track)}
+            className="text-left text-slate-300 font-medium hover:text-white hover:underline line-clamp-1 break-words transition-colors"
           >
-            <h3
-              className={`text-sm sm:text-[15px] font-semibold leading-snug line-clamp-2 break-words ${
-                isCurrent
-                  ? isActiveOffline
-                    ? 'text-emerald-300'
-                    : 'text-[#8CA2FF]'
-                  : 'text-white group-hover:text-white'
-              }`}
-            >
-              {track.title}
-            </h3>
+            {track.artist}
           </button>
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs sm:text-[13px] font-medium text-slate-300">
+          {track.viewCount && (
+            <>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span
+                className={`font-mono-tabular whitespace-nowrap ${
+                  isOfflineEntry ? 'text-emerald-400' : 'text-slate-400'
+                }`}
+              >
+                {track.viewCount}
+              </span>
+            </>
+          )}
+          {timestampLabel && (
+            <>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span className="whitespace-nowrap text-slate-500">{timestampLabel}</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Quiet Bottom Footer Row: Resume Info (Left) + Quick Actions (Right) */}
+      <div className="mt-2 pt-1.5 border-t border-white/[0.05] flex items-center justify-between gap-2 min-h-[34px]">
+        {hasResume && savedResume ? (
+          <div className="flex items-center gap-2 text-[11px] min-w-0">
             <button
               type="button"
-              onClick={() => openArtistPage(track.artist, isOfflineEntry ? undefined : track)}
-              className="text-left hover:text-white hover:underline line-clamp-1 break-words transition-colors"
+              onClick={handlePrimaryPlay}
+              className="inline-flex items-center gap-1 font-mono-tabular font-semibold text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap"
             >
-              {track.artist}
+              <Play className="w-2.5 h-2.5 fill-current shrink-0" />
+              <span>{formatSeconds(savedResume.positionSeconds)}</span>
             </button>
-            {track.viewCount && (
-              <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
-                <span
-                  className={`font-mono-tabular whitespace-nowrap ${
-                    isOfflineEntry ? 'text-emerald-400' : 'text-slate-300'
-                  }`}
-                >
-                  {track.viewCount}
-                </span>
-              </>
-            )}
-            {timestampLabel && (
-              <>
-                <span aria-hidden="true" className="text-slate-500">·</span>
-                <span className="whitespace-nowrap text-slate-400">{timestampLabel}</span>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={handleStartOver}
+              title="Start over from 0:00"
+              aria-label={`Restart ${track.title} from 0:00`}
+              className="inline-flex items-center gap-0.5 text-slate-500 hover:text-white transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
           </div>
-        </div>
+        ) : (
+          <span className="text-[11px] text-slate-500 font-mono-tabular">
+            {track.duration}
+          </span>
+        )}
 
-        {/* Quick actions */}
-        <div className="flex items-center shrink-0 -mr-1.5">
+        <div className="flex items-center gap-0.5 shrink-0 -mr-1">
           <button
             type="button"
             onClick={() => toggleFavourite(track)}
             aria-label={fav ? `Remove ${track.title} from favourites` : `Add ${track.title} to favourites`}
             title={fav ? 'Remove from favourites' : 'Save to favourites'}
-            className={`min-h-[40px] min-w-[38px] sm:min-w-[40px] flex items-center justify-center rounded-lg transition-colors ${
-              fav ? 'text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-white hover:bg-white/5'
+            className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg transition-colors ${
+              fav ? 'text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
-            <Heart className={`w-4 h-4 ${fav ? 'fill-current' : ''}`} />
+            <Heart className={`w-3.5 h-3.5 ${fav ? 'fill-current' : ''}`} />
           </button>
 
           <button
@@ -637,9 +707,9 @@ export const TrackCard = React.memo(function TrackCard({
             onClick={() => onAddToPlaylist(track)}
             aria-label={`Add ${track.title} to playlist`}
             title="Add to playlist"
-            className="min-h-[40px] min-w-[38px] sm:min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-[#7A90FF] hover:bg-white/5 transition-colors"
+            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-400 hover:text-[#8CA2FF] hover:bg-white/[0.06] transition-colors"
           >
-            <PlusSquare className="w-4 h-4" />
+            <PlusSquare className="w-3.5 h-3.5" />
           </button>
 
           <button
@@ -649,8 +719,8 @@ export const TrackCard = React.memo(function TrackCard({
             aria-label={`More actions for ${track.title}`}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className={`min-h-[40px] min-w-[38px] sm:min-w-[40px] flex items-center justify-center rounded-lg transition-colors ${
-              menuOpen ? 'text-white bg-white/10' : 'text-slate-400 hover:text-white hover:bg-white/5'
+            className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg transition-colors ${
+              menuOpen ? 'text-white bg-white/10' : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
             <MoreHorizontal className="w-4 h-4" />
@@ -669,29 +739,6 @@ export const TrackCard = React.memo(function TrackCard({
           />
         </div>
       </div>
-
-      {/* Resume Badge + Start Over Control */}
-      {hasResume && savedResume && (
-        <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
-          <button
-            type="button"
-            onClick={handlePrimaryPlay}
-            className="inline-flex items-center gap-1.5 font-mono-tabular font-semibold text-emerald-300 hover:text-emerald-200 transition-colors"
-          >
-            <Play className="w-3 h-3 fill-current" />
-            <span>Resume {formatSeconds(savedResume.positionSeconds)}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleStartOver}
-            title="Start over from 0:00"
-            className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>0:00</span>
-          </button>
-        </div>
-      )}
     </article>
   );
 });
@@ -808,6 +855,8 @@ export const TrackRow = React.memo(function TrackRow({
     }
   };
 
+  const rowNeon = getNeonThemeByKey(track.id, index ?? 0);
+
   return (
     <div
       onMouseEnter={() => {
@@ -816,16 +865,34 @@ export const TrackRow = React.memo(function TrackRow({
       onTouchStart={() => {
         if (!isOfflineEntry) prewarmTrackAudio(track);
       }}
-      className={`group flex items-center gap-2.5 sm:gap-3 px-3 py-2.5 rounded-xl border transition-colors ${
+      style={{
+        boxShadow: isCurrent
+          ? `0 0 22px -6px ${rowNeon.hex}95`
+          : `0 0 14px -8px ${rowNeon.hex}55`,
+      }}
+      className={`group relative overflow-hidden flex items-center gap-2.5 sm:gap-3 px-3 pl-4 py-2.5 rounded-xl border transition-all ${
         isCurrent
           ? isActiveOffline
-            ? 'bg-emerald-500/10 border-emerald-500/35'
-            : 'bg-[#4F6BFF]/10 border-[#4F6BFF]/30'
-          : 'bg-[#11131A]/70 border-white/[0.05] hover:bg-[#181B26] hover:border-white/[0.12]'
+            ? 'bg-emerald-500/15 border-emerald-400/60'
+            : `${rowNeon.surfaceTint} border-white/50`
+          : `${rowNeon.surfaceTint} ${rowNeon.borderClass}`
       }`}
     >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-2 left-0 w-[3.5px] rounded-r-full"
+        style={{
+          background: isActiveOffline
+            ? 'linear-gradient(180deg, #00F5A0, #10B981)'
+            : rowNeon.sideBarGradient,
+          boxShadow: `0 0 10px ${isActiveOffline ? '#00F5A0' : rowNeon.hex}`,
+        }}
+      />
       {typeof index === 'number' && (
-        <span className="w-6 text-center font-mono-tabular text-xs text-slate-500 shrink-0">
+        <span
+          className="w-6 text-center font-retro-neon text-xs font-bold shrink-0"
+          style={{ color: rowNeon.hexSecondary }}
+        >
           {index + 1}
         </span>
       )}
@@ -1059,10 +1126,18 @@ export const TrackRow = React.memo(function TrackRow({
 
 export function TrackCardSkeleton() {
   return (
-    <div className="rounded-xl bg-[#11131A] border border-white/[0.06] p-3 animate-pulse">
-      <div className="aspect-video w-full rounded-lg bg-white/[0.06] mb-3" />
-      <div className="h-4 bg-white/[0.07] rounded w-4/5 mb-2" />
-      <div className="h-3 bg-white/[0.05] rounded w-1/2" />
+    <div className="rounded-2xl bg-[#0F121B]/95 border border-white/[0.06] p-2.5 sm:p-3 animate-pulse">
+      <div className="aspect-video w-full rounded-xl bg-white/[0.06] mb-2.5" />
+      <div className="h-4 bg-white/[0.07] rounded w-11/12 mb-1.5" />
+      <div className="h-3 bg-white/[0.05] rounded w-3/5 mb-3" />
+      <div className="pt-2 border-t border-white/[0.05] flex items-center justify-between">
+        <div className="h-3 bg-white/[0.05] rounded w-10" />
+        <div className="flex items-center gap-2">
+          <div className="w-5 h-5 rounded bg-white/[0.05]" />
+          <div className="w-5 h-5 rounded bg-white/[0.05]" />
+          <div className="w-5 h-5 rounded bg-white/[0.05]" />
+        </div>
+      </div>
     </div>
   );
 }

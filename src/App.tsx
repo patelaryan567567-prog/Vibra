@@ -92,12 +92,60 @@ function sameSnapshot(a: NavSnapshot, b: NavSnapshot): boolean {
   );
 }
 
-const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'explore', label: 'Explore', icon: Compass },
-  { id: 'search', label: 'Search', icon: Search },
-  { id: 'library', label: 'Library', icon: Library },
-  { id: 'favourites', label: 'Favourites', icon: Heart },
+const NAV_ITEMS: Array<{
+  id: NavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  activeDesktop: string;
+  activeIcon: string;
+  activeMobile: string;
+  mobileBar: string;
+}> = [
+  {
+    id: 'home',
+    label: 'Home',
+    icon: Home,
+    activeDesktop: 'bg-gradient-to-r from-[#FF2E97]/25 via-[#A855F7]/15 to-transparent text-white border border-[#FF2E97]/55 shadow-[0_0_16px_-6px_rgba(255,46,151,0.7)]',
+    activeIcon: 'text-[#FF85C0]',
+    activeMobile: 'text-[#FF85C0]',
+    mobileBar: 'bg-gradient-to-r from-[#FF2E97] to-[#FFBE0B] shadow-[0_2px_12px_rgba(255,46,151,0.9)]',
+  },
+  {
+    id: 'explore',
+    label: 'Explore',
+    icon: Compass,
+    activeDesktop: 'bg-gradient-to-r from-[#00F5FF]/22 via-[#00F5A0]/12 to-transparent text-white border border-[#00F5FF]/55 shadow-[0_0_16px_-6px_rgba(0,245,255,0.65)]',
+    activeIcon: 'text-[#67E8F9]',
+    activeMobile: 'text-[#67E8F9]',
+    mobileBar: 'bg-gradient-to-r from-[#00F5FF] to-[#00F5A0] shadow-[0_2px_12px_rgba(0,245,255,0.9)]',
+  },
+  {
+    id: 'search',
+    label: 'Search',
+    icon: Search,
+    activeDesktop: 'bg-gradient-to-r from-[#A855F7]/26 via-[#FF2E97]/12 to-transparent text-white border border-[#C084FC]/55 shadow-[0_0_16px_-6px_rgba(192,132,252,0.7)]',
+    activeIcon: 'text-[#E879F9]',
+    activeMobile: 'text-[#E879F9]',
+    mobileBar: 'bg-gradient-to-r from-[#A855F7] to-[#FF2E97] shadow-[0_2px_12px_rgba(192,132,252,0.9)]',
+  },
+  {
+    id: 'library',
+    label: 'Library',
+    icon: Library,
+    activeDesktop: 'bg-gradient-to-r from-[#00F5A0]/22 via-[#00D4FF]/12 to-transparent text-white border border-[#00F5A0]/50 shadow-[0_0_16px_-6px_rgba(0,245,160,0.65)]',
+    activeIcon: 'text-[#6EE7B7]',
+    activeMobile: 'text-[#6EE7B7]',
+    mobileBar: 'bg-gradient-to-r from-[#00F5A0] to-[#00D4FF] shadow-[0_2px_12px_rgba(0,245,160,0.9)]',
+  },
+  {
+    id: 'favourites',
+    label: 'Favourites',
+    icon: Heart,
+    activeDesktop: 'bg-gradient-to-r from-[#FF5400]/24 via-[#FF2E97]/16 to-transparent text-white border border-[#FF7A18]/55 shadow-[0_0_16px_-6px_rgba(255,84,0,0.7)]',
+    activeIcon: 'text-[#FF9E64]',
+    activeMobile: 'text-[#FF9E64]',
+    mobileBar: 'bg-gradient-to-r from-[#FF5400] to-[#FF2E97] shadow-[0_2px_12px_rgba(255,84,0,0.9)]',
+  },
 ];
 
 function VibraShell() {
@@ -512,26 +560,26 @@ function VibraShell() {
 
   return (
     <ArtistNavigationProvider value={artistNavValue}>
-    <div className="min-h-screen bg-[#090A0F] text-[#F4F5F8] flex">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-transparent text-[#F4F5F8] flex">
       {/* Aesthetic App Opening Splash Animation */}
       <AppSplashIntro forceTriggerCount={splashTriggerCount} />
 
       {/* Tablet Navigation Rail (md: 768px–1023px) & Laptop/Desktop Studio Sidebar (lg: 1024px+) */}
-      <aside className="hidden md:flex md:flex-col md:w-[76px] lg:w-56 xl:w-64 md:fixed md:inset-y-0 md:left-0 bg-[#0D0E14] border-r border-white/[0.07] z-30 transition-all">
+      <aside className="hidden md:flex md:flex-col md:w-[76px] lg:w-56 xl:w-64 md:fixed md:inset-y-0 md:left-0 bg-gradient-to-b from-[#130826]/95 via-[#0E071D]/96 to-[#091221]/95 backdrop-blur-xl border-r border-[#FF2E97]/25 z-30 transition-all shadow-[4px_0_32px_-12px_rgba(255,46,151,0.35)]">
         <button
           type="button"
           onClick={handleBrandLogoClick}
           title="VIBRA — Click on Home to replay intro animation"
-          className="h-14 lg:h-16 px-2 lg:px-6 flex items-center justify-center lg:justify-start gap-3 border-b border-white/[0.06] hover:bg-white/[0.02] transition-colors"
+          className="h-14 lg:h-16 px-2 lg:px-6 flex items-center justify-center lg:justify-start gap-3 border-b border-white/[0.08] hover:bg-white/[0.03] transition-colors"
           aria-label="Go to Home"
         >
           <VibraLogo size="md" />
-          <span className="hidden lg:inline font-display text-lg font-extrabold tracking-tight text-white whitespace-nowrap">
+          <span className="hidden lg:inline font-retro-neon text-xl tracking-wider whitespace-nowrap text-gradient-vibe">
             VIBRA
           </span>
         </button>
 
-        <nav className="p-2 lg:p-3 space-y-1" aria-label="Primary navigation">
+        <nav className="p-2 lg:p-3 space-y-1.5" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -541,18 +589,18 @@ function VibraShell() {
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 title={item.label}
-                className={`w-full py-2.5 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-0 text-xs lg:text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`w-full py-2.5 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-0 text-xs lg:text-sm font-semibold transition-all whitespace-nowrap ${
                   active
-                    ? 'bg-[#4F6BFF]/15 text-white border border-[#4F6BFF]/30'
-                    : 'text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent'
+                    ? item.activeDesktop
+                    : 'text-slate-300/80 hover:text-white hover:bg-white/[0.06] border border-transparent'
                 }`}
               >
                 <span className="flex flex-col lg:flex-row items-center gap-1 lg:gap-3">
-                  <Icon className={`w-4 h-4 ${active ? 'text-[#7A90FF]' : ''}`} />
+                  <Icon className={`w-4 h-4 ${active ? item.activeIcon : ''}`} />
                   <span className="text-[10px] lg:text-sm">{item.label}</span>
                 </span>
                 {item.id === 'favourites' && favourites.length > 0 && (
-                  <span className="hidden lg:inline font-mono-tabular text-xs text-slate-400">
+                  <span className="hidden lg:inline font-mono-tabular text-xs text-[#FF9E64]">
                     {favourites.length}
                   </span>
                 )}
@@ -564,27 +612,27 @@ function VibraShell() {
             type="button"
             onClick={() => openArtistPage(selectedArtist?.name || 'Arijit Singh')}
             title="Popular Singers & Categorized Catalogs"
-            className={`w-full py-2.5 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-0 text-xs lg:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`w-full py-2.5 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-0 text-xs lg:text-sm font-semibold transition-all whitespace-nowrap ${
               activeTab === 'artist'
-                ? 'bg-[#4F6BFF]/15 text-white border border-[#4F6BFF]/30'
-                : 'text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent'
+                ? 'bg-gradient-to-r from-[#FFBE0B]/25 via-[#FF5400]/14 to-transparent text-white border border-[#FFBE0B]/55 shadow-[0_0_16px_-6px_rgba(255,190,11,0.7)]'
+                : 'text-slate-300/80 hover:text-white hover:bg-white/[0.06] border border-transparent'
             }`}
           >
             <span className="flex flex-col lg:flex-row items-center gap-1 lg:gap-3">
-              <Mic2 className={`w-4 h-4 ${activeTab === 'artist' ? 'text-[#7A90FF]' : ''}`} />
+              <Mic2 className={`w-4 h-4 ${activeTab === 'artist' ? 'text-[#FFE066]' : ''}`} />
               <span className="text-[10px] lg:text-sm">Singers</span>
             </span>
           </button>
         </nav>
 
         {/* Desktop Sidebar Playlists (lg: 1024px+) */}
-        <div className="hidden lg:flex lg:flex-col mt-4 px-4 pt-4 border-t border-white/[0.06] flex-1 overflow-y-auto pb-28">
+        <div className="hidden lg:flex lg:flex-col mt-4 px-4 pt-4 border-t border-white/[0.08] flex-1 overflow-y-auto pb-28">
           <div className="flex items-center justify-between px-2 mb-2">
-            <span className="text-xs font-semibold text-slate-400">Your Playlists</span>
+            <span className="text-xs font-bold text-[#E879F9]">Your Playlists</span>
             <button
               type="button"
               onClick={() => setActiveTab('library')}
-              className="text-xs text-[#7A90FF] hover:text-white transition-colors"
+              className="text-xs font-semibold text-[#7EF9FF] hover:text-white transition-colors"
             >
               Manage
             </button>
@@ -622,32 +670,36 @@ function VibraShell() {
       </aside>
 
       {/* Main Content Shell */}
-      <div className="flex-1 md:pl-[76px] lg:pl-56 xl:pl-64 flex flex-col min-w-0">
-        {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-30 h-13 md:h-14 lg:h-16 px-2.5 sm:px-6 lg:px-8 bg-[#090A0F]/85 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between gap-1.5 sm:gap-6">
+      <div className="flex-1 md:pl-[76px] lg:pl-56 xl:pl-64 flex flex-col w-full max-w-full min-w-0 overflow-x-clip">
+        {/* Sticky Top Bar with Glowing Rainbow Hairline */}
+        <header className="sticky top-0 z-30 w-full max-w-full overflow-x-clip h-13 md:h-14 lg:h-16 px-2.5 sm:px-6 lg:px-8 bg-[#0D071E]/86 backdrop-blur-xl shadow-[0_10px_30px_-14px_rgba(255,46,151,0.38)] flex items-center justify-between gap-1.5 sm:gap-6">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] vibra-rainbow-bar opacity-80"
+          />
           {/* Mobile Brand Mark */}
           <button
             type="button"
             onClick={handleBrandLogoClick}
             title="VIBRA"
-            className="md:hidden flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
+            className="md:hidden flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-transform"
           >
             <VibraLogo size="sm" />
-            <span className="font-display text-sm sm:text-base font-extrabold tracking-tight text-white">
+            <span className="font-retro-neon text-[15px] tracking-wider text-gradient-vibe">
               VIBRA
             </span>
           </button>
 
           {/* Tablet & Desktop Quick Search Bar */}
           <form onSubmit={handleHeaderSearchSubmit} className="hidden md:flex flex-1 max-w-sm lg:max-w-md relative">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#7EF9FF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={headerSearchInputRef}
               type="text"
               value={headerSearch}
               onChange={(e) => setHeaderSearch(e.target.value)}
               placeholder="Search songs, artists, or music videos... ( / )"
-              className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#11131A] border border-white/[0.08] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#4F6BFF] transition-colors"
+              className="w-full h-10 pl-10 pr-4 rounded-full bg-[#180D32]/90 border border-[#00F5FF]/35 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#FF2E97] focus:ring-2 focus:ring-[#FF2E97]/30 transition-all"
             />
           </form>
 
@@ -657,9 +709,9 @@ function VibraShell() {
               type="button"
               onClick={() => setActiveTab('search')}
               aria-label="Open search"
-              className="md:hidden h-8 w-8 sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-lg sm:rounded-xl text-slate-300 hover:text-white hover:bg-white/5 shrink-0"
+              className="md:hidden h-8 w-8 flex items-center justify-center rounded-lg text-[#7EF9FF] hover:text-white hover:bg-white/[0.08] shrink-0"
             >
-              <Search className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Search className="w-4 h-4" />
             </button>
 
             <PWAInstallButton />
@@ -667,20 +719,20 @@ function VibraShell() {
             <button
               type="button"
               onClick={() => openArtistPage(selectedArtist?.name || 'Arijit Singh')}
-              className={`h-8 sm:h-10 px-2 sm:px-3.5 rounded-lg sm:rounded-xl border text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`h-8 sm:h-10 px-2 sm:px-3.5 rounded-full border text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95 ${
                 activeTab === 'artist'
-                  ? 'bg-[#4F6BFF]/20 border-[#4F6BFF]/50 text-white'
-                  : 'bg-[#11131A] hover:bg-[#181B26] border-white/10 text-slate-200 hover:text-white'
+                  ? 'bg-[#FFBE0B]/25 border-[#FFBE0B]/70 text-[#FFE066] shadow-[0_0_16px_-4px_rgba(255,190,11,0.75)]'
+                  : 'bg-[#180C32] hover:bg-[#24124A] border-[#00F5A0]/45 text-[#E8FFF6] hover:text-white shadow-[0_0_12px_-6px_rgba(0,245,160,0.65)]'
               }`}
             >
-              <Mic2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#7A90FF] shrink-0" />
+              <Mic2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#00F5A0] shrink-0" />
               <span>Singers</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('explore')}
-              className="h-8 sm:h-10 px-2.5 sm:px-4 rounded-lg sm:rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-2 whitespace-nowrap shrink-0 transition-colors"
+              className="h-8 sm:h-10 px-2.5 sm:px-4 rounded-full bg-gradient-to-r from-[#FF2E97] via-[#A855F7] to-[#00F5FF] hover:brightness-110 shadow-[0_0_20px_-4px_rgba(255,46,151,0.85)] text-white text-[10.5px] sm:text-xs font-extrabold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95"
             >
               <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span>AI Discovery</span>
@@ -690,7 +742,7 @@ function VibraShell() {
 
         {/* Scrollable Viewport */}
         <main
-          className={`flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 ${
+          className={`flex-1 max-w-7xl w-full min-w-0 overflow-x-clip mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 ${
             currentTrack || offlineTrack ? 'pb-40 md:pb-32' : 'pb-24 md:pb-12'
           }`}
         >
@@ -768,8 +820,12 @@ function VibraShell() {
       {/* Mobile Fixed Bottom Navigation Bar (< 768px) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[56px] pb-safe bg-[#0D0E14]/95 backdrop-blur-xl border-t border-white/[0.08] grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[56px] pb-safe bg-[#0C071E]/95 backdrop-blur-2xl shadow-[0_-10px_30px_-14px_rgba(255,46,151,0.45)] grid grid-cols-5 items-center"
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] vibra-rainbow-bar opacity-75"
+        />
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -778,12 +834,18 @@ function VibraShell() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                active ? 'text-[#7A90FF]' : 'text-slate-400 hover:text-white'
+              className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
+                active ? item.activeMobile : 'text-slate-400 hover:text-white'
               }`}
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-b-full ${item.mobileBar}`}
+                />
+              )}
               <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-medium tracking-tight">{item.label}</span>
+              <span className="text-[10px] font-bold tracking-tight">{item.label}</span>
             </button>
           );
         })}

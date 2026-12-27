@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vibra-offline-shell-v3';
+const CACHE_NAME = 'vibra-offline-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -62,8 +62,16 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept /api/ or /jio-f220b.js requests
-  if (url.pathname.indexOf('/api/') === 0 || url.pathname.indexOf('/jio-f220b.js') === 0) return;
+  // Never intercept /api/, /jio-f220b.js, or Vite dev source/module paths
+  if (
+    url.pathname.indexOf('/api/') === 0 ||
+    url.pathname.indexOf('/jio-f220b.js') === 0 ||
+    url.pathname.indexOf('/src/') === 0 ||
+    url.pathname.indexOf('/@') === 0 ||
+    url.pathname.indexOf('/node_modules/') === 0
+  ) {
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -89,11 +97,36 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  var isAsset =
-    url.pathname.indexOf('/assets/') === 0 ||
-    /\.(js|css|svg|png|ico|webmanifest|woff2?)$/i.test(url.pathname);
+  var isHashedBundle =
+    url.pathname.indexOf('/assets/') === 0 &&
+    /-[a-zA-Z0-9_-]{6,}\.(js|css)$/i.test(url.pathname);
+  var isStaticIcon = /\.(svg|png|ico|webmanifest|woff2?)$/i.test(url.pathname);
+  var isUnhashedCode = /\.(js|css)$/i.test(url.pathname) && !isHashedBundle;
 
-  if (isAsset) {
+  // Always network-first for unhashed JS/CSS so styles and components never go stale
+  if (isUnhashedCode) {
+    event.respondWith(
+      fetch(request)
+        .then(function (res) {
+          if (res && res.ok) {
+            var copy = res.clone();
+            caches
+              .open(CACHE_NAME)
+              .then(function (cache) {
+                cache.put(request, copy);
+              })
+              .catch(function () {});
+          }
+          return res;
+        })
+        .catch(function () {
+          return caches.match(request);
+        })
+    );
+    return;
+  }
+
+  if (isHashedBundle || isStaticIcon) {
     event.respondWith(
       caches.open(CACHE_NAME).then(function (cache) {
         return cache.match(request).then(function (cached) {

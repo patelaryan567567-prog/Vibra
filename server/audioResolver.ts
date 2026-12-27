@@ -51,10 +51,13 @@ let cachedScClientIdExpires = 0;
 let inFlightScClientId: Promise<string | null> | null = null;
 
 const BLOCKED_VARIANT_RE =
-  /\b(slowed|reverb|reverbed|lofi|lo-fi|karaoke|instrumental|8d|16d|16-?bit|emulation|female\s*reply|male\s*reply|cover\s*version|tribute|ringtone|whatsapp\s*status|house\s*mix|dj\s*mix|mashup|parody|acoustic\s*cover|nightcore|sped\s*up|bootleg|ukg\s*flip|flip)\b/i;
+  /\b(slowed|reverb|reverbed|lofi|lo-fi|karaoke|instrumental|8d|16d|16-?bit|emulation|female\s*reply|male\s*reply|cover\s*version|tribute|ringtone|whatsapp\s*status|house\s*mix|dj\s*mix|mashup|parody|acoustic\s*cover|nightcore|sped\s*up|bootleg|ukg\s*flip|flip|hardstyle|hypertechno|afro\s*house|piano\s*version|guitar\s*cover|music\s*box|remix|rework|cover)\b/i;
 
 const HARD_JUNK_RE =
-  /\b(karaoke|instrumental|16-?bit|emulation|ringtone|whatsapp\s*status|parody|female\s*reply|male\s*reply|ukg\s*flip|flip|bootleg|slowed|reverb|reverbed|nightcore|sped\s*up|mashup|dj\s*mix|house\s*mix)\b/i;
+  /\b(karaoke|instrumental|16-?bit|emulation|ringtone|whatsapp\s*status|parody|female\s*reply|male\s*reply|ukg\s*flip|flip|bootleg|slowed|reverb|reverbed|nightcore|sped\s*up|mashup|dj\s*mix|house\s*mix|hardstyle|hypertechno|afro\s*house|piano\s*version|guitar\s*cover|music\s*box)\b/i;
+
+const JUNK_ARTIST_RE =
+  /\b(piano|karaoke|instrumental|tribute|cover|cappella|acapella|sound\s*tower|atlantic\s*notes|retro\s*soul|zyzzmode|hyperave|turborave|beatdemons|poseidon|ringtone|music\s*box|16-?bit|8d\s*tunes)\b/i;
 
 const MASHUP_X_RE = /\b[a-z0-9]{2,}\s+x\s+[a-z0-9]{2,}\b/i;
 
@@ -90,6 +93,7 @@ const STOP_WORDS = new Set([
   'hit',
   'hits',
   'mp3',
+  'mv',
   '8k',
   '4k',
   'hd',
@@ -108,6 +112,7 @@ function decodeEntities(raw: string): string {
 function tokenizeMeaningful(text: string): string[] {
   return decodeEntities(text)
     .toLowerCase()
+    .replace(/['’`]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
@@ -117,6 +122,7 @@ function parseYouTubeMetadata(rawTitle: string, rawArtist: string): {
   searchQueries: string[];
   songCoreTokens: string[];
   artistTokens: string[];
+  primaryYtArtistTokens: string[];
   cleanedTitle: string;
 } {
   const allPipeSegments = decodeEntities(rawTitle)
@@ -152,7 +158,7 @@ function parseYouTubeMetadata(rawTitle: string, rawArtist: string): {
       .replace(/\[.*?(official|music\s*video|lyric|audio|visuali[sz]er|8k|4k|hd|full\s*song).*?\]/gi, ' ')
       .replace(/\bprod\.?\s*by\b.*$/gi, ' ')
       .replace(
-        /\b(official\s*(music\s*)?(video|audio|visuali[sz]er)|full\s*(video|song|audio)|lyric(al)?\s*video|8k\s*video|4k\s*video|music\s*video)\b/gi,
+        /\b(official\s*(music\s*)?(video|audio|visuali[sz]er)|full\s*(video|song|audio)|lyric(al)?\s*video|8k\s*video|4k\s*video|music\s*video|mv)\b/gi,
         ' '
       )
       .replace(/#\S+/g, ' ')
@@ -254,10 +260,13 @@ function parseYouTubeMetadata(rawTitle: string, rawArtist: string): {
       : cleanedTitle.replace(/\s*-\s*/g, ' ').trim();
   if (baseQuery) queries.push(baseQuery);
 
+  const primaryYtArtistTokens = Array.from(new Set(tokenizeMeaningful(cleanedArtist)));
+
   return {
     searchQueries: Array.from(new Set(queries)).filter(Boolean).slice(0, 4),
     songCoreTokens,
     artistTokens: artistTokenList,
+    primaryYtArtistTokens,
     cleanedTitle,
   };
 }
@@ -265,21 +274,29 @@ function parseYouTubeMetadata(rawTitle: string, rawArtist: string): {
 function scoreAudioCandidate(params: {
   candTitle: string;
   candArtists: string;
+  candPrimaryArtists?: string;
   candDuration: number;
   ytDuration: number;
   rawYtTitle: string;
   songCoreTokens: string[];
   artistTokens: string[];
+  primaryYtArtistTokens?: string[];
   cleanedYtTitle: string;
   allowExtendedVariants?: boolean;
+  strictArtistField?: boolean;
+  maxDurationDiff?: number;
 }): number {
   const candTitle = decodeEntities(params.candTitle);
   const candArtists = decodeEntities(params.candArtists).toLowerCase();
+  const candPrimaryArtists = decodeEntities(params.candPrimaryArtists || params.candArtists).toLowerCase();
   const candTitleLower = candTitle.toLowerCase();
   const rawYtLower = params.rawYtTitle.toLowerCase();
 
-  // Always block karaoke, instrumental, 16-bit emulations, ringtones, female/male reply covers
-  if (HARD_JUNK_RE.test(candTitle) && !HARD_JUNK_RE.test(rawYtLower)) {
+  // Always block karaoke, instrumental, piano/guitar covers, hardstyle/hypertechno, 16-bit, ringtones
+  if (
+    (HARD_JUNK_RE.test(candTitle) && !HARD_JUNK_RE.test(rawYtLower)) ||
+    (JUNK_ARTIST_RE.test(candArtists) && !JUNK_ARTIST_RE.test(rawYtLower))
+  ) {
     return -1000;
   }
 
@@ -317,71 +334,109 @@ function scoreAudioCandidate(params: {
   const effectiveSongCore = params.songCoreTokens.filter((t) => !candArtistTokenSet.has(t));
   const coreTargets = effectiveSongCore.length > 0 ? effectiveSongCore : params.songCoreTokens;
 
-  // Verify artist attribution
-  const candCombinedText = `${candArtists} ${candTitleLower}`;
-  const artistHitCount =
-    params.artistTokens.filter((t) => candCombinedText.includes(t)).length +
-    candArtistTokens.filter((t) => fullYtHaystackTokens.has(t)).length;
-  const artistMatched =
-    params.artistTokens.length === 0 && candArtistTokens.length === 0 ? true : artistHitCount > 0;
+  // Exclude candidate artist tokens from candidate title tokens so artist names never inflate title coverage
+  const candTitleOnlyTokens = candTokens.filter((t) => !candArtistTokenSet.has(t));
+  const titleMatchTokens = candTitleOnlyTokens.length > 0 ? candTitleOnlyTokens : candTokens;
+
+  // Strict token-based artist attribution
+  const candTitleTokenSet = new Set(candTokens);
+  const ytArtistFieldMatches = params.artistTokens.filter((t) =>
+    params.strictArtistField
+      ? candArtistTokenSet.has(t)
+      : candArtistTokenSet.has(t) || candTitleTokenSet.has(t)
+  ).length;
+  const candArtistInYtMatches = candArtistTokens.filter((t) => fullYtHaystackTokens.has(t)).length;
+
+  let artistMatched =
+    params.artistTokens.length === 0 && candArtistTokens.length === 0
+      ? true
+      : ytArtistFieldMatches > 0 && (params.strictArtistField ? candArtistInYtMatches > 0 : true);
+
+  // Enforce complete primary YouTube artist match (blocks "Guru Randhawa" -> "Prince Guru", "Ed Sheeran" -> "Sound Tower")
+  const primaryYt = params.primaryYtArtistTokens ?? [];
+  if (artistMatched && primaryYt.length >= 2) {
+    const primaryTargetTokens = primaryYt.slice(0, 3);
+    const primaryFieldHits = primaryTargetTokens.filter((t) =>
+      params.strictArtistField
+        ? candArtistTokenSet.has(t)
+        : candArtistTokenSet.has(t) || candTitleTokenSet.has(t)
+    ).length;
+    if (primaryFieldHits < Math.min(2, primaryTargetTokens.length)) {
+      // Allow only if at least one full collaborator artist matched strictly
+      const multiTokenOverlap = candArtistTokens.filter((t) => fullYtHaystackTokens.has(t)).length;
+      if (!params.strictArtistField || multiTokenOverlap < 2) {
+        artistMatched = false;
+      }
+    }
+  }
+
+  // On studio catalogs (JioSaavn), reject if the candidate's LEAD performer contains unknown names (e.g. "Prince Guru" vs "Guru Randhawa")
+  if (artistMatched && params.strictArtistField && candPrimaryArtists) {
+    const leadPerformer = candPrimaryArtists.split(/[,&/]/)[0]?.trim() || '';
+    const leadTokens = tokenizeMeaningful(leadPerformer);
+    if (leadTokens.length >= 2) {
+      const leadMissingFromYt = leadTokens.filter((t) => !fullYtHaystackTokens.has(t));
+      // Allow "Arijit Singh" when YT only says "Arijit" only if a multi-word collaborator also matches; otherwise reject "Prince Guru"
+      if (leadMissingFromYt.length > 0 && ytArtistFieldMatches < 2) {
+        artistMatched = false;
+      }
+      // Always reject if the first word of a 2-word lead artist is completely absent from YT (e.g. "Prince" in "Prince Guru")
+      if (!fullYtHaystackTokens.has(leadTokens[0])) {
+        artistMatched = false;
+      }
+    }
+  }
 
   // Match song core tokens against candidate TITLE tokens
-  const coreOverlap = coreTargets.filter(
-    (t) => candTokenSet.has(t) || candTitleLower.includes(t)
-  ).length;
+  const coreOverlap = coreTargets.filter((t) => candTokenSet.has(t)).length;
   const rawCoreCoverage = coreOverlap / coreTargets.length;
 
-  // Require proportional length match so a 1-word song like "Ishq" never steals "Ishq Wala Love"
-  const candTitleInYtCount = candTokens.filter((t) => fullYtHaystackTokens.has(t)).length;
-  const candTitleInYtRatio = candTitleInYtCount / candTokens.length;
-  const lengthRatioOk =
-    candTokens.length >= Math.max(1, coreTargets.length - 1);
+  const candTitleInYtCount = titleMatchTokens.filter((t) => fullYtHaystackTokens.has(t)).length;
+  const candTitleInYtRatio = candTitleInYtCount / titleMatchTokens.length;
+  const lengthRatioOk = titleMatchTokens.length >= Math.max(1, coreTargets.length - 1);
 
   const coreCoverage =
-    candTitleInYtRatio >= 0.85 && artistMatched && lengthRatioOk
+    candTitleInYtRatio >= 0.9 && artistMatched && lengthRatioOk
       ? Math.max(rawCoreCoverage, 0.9)
       : rawCoreCoverage;
 
-  if (coreOverlap === 0 || coreCoverage < 0.7) {
+  // Short 1-3 word song titles (e.g. "Azul", "Tell Me", "Shape of You x Naina") must match ALL core words
+  const minCoreRequired = coreTargets.length <= 3 ? 0.85 : 0.75;
+  if (coreOverlap === 0 || coreCoverage < minCoreRequired || (coreTargets.length <= 3 && rawCoreCoverage < 0.99 && candTitleInYtRatio < 0.95)) {
     return -500;
   }
 
-  // Reject candidates introducing unrelated song words (blocks "Kahani Suno" -> "Mansoob" or multi-song mashups)
+  // Reject candidates introducing unrelated song words (blocks "Tell Me" -> "Don't Tell Me", covers, remixes)
   const EXTENDED_DESCRIPTOR_TOKENS = new Set([
     'live',
     'at',
     'in',
     'from',
     'the',
-    'remix',
-    'edit',
     'version',
-    'mix',
     'session',
     'acoustic',
-    'reverb',
-    'slowed',
     '2022',
     '2023',
     '2024',
     '2025',
     '2026',
   ]);
-  const unmatchedCandTokens = candTokens.filter(
+  const unmatchedCandTokens = titleMatchTokens.filter(
     (t) =>
       !fullYtHaystackTokens.has(t) &&
       !(params.allowExtendedVariants && EXTENDED_DESCRIPTOR_TOKENS.has(t))
   );
-  const maxUnmatchedRatio = params.allowExtendedVariants ? 0.45 : 0.3;
-  if (unmatchedCandTokens.length > 0 && unmatchedCandTokens.length / candTokens.length > maxUnmatchedRatio) {
+  if (unmatchedCandTokens.length > 0) {
     return -500;
   }
 
-  // Duration sanity check (YouTube narrative music videos often have a 60s-140s intro/outro vs studio audio)
+  // Duration sanity check
   let durScore = 0;
   if (params.ytDuration > 0 && params.candDuration > 0) {
     const diff = Math.abs(params.ytDuration - params.candDuration);
-    const maxDiff = params.ytDuration > 240 ? 185 : 115;
+    const defaultMaxDiff = params.ytDuration > 240 ? 185 : 115;
+    const maxDiff = params.maxDurationDiff ?? defaultMaxDiff;
     if (diff > maxDiff) return -500;
     if (diff <= 12) durScore = 35;
     else if (diff <= 28) durScore = 24;
@@ -390,8 +445,8 @@ function scoreAudioCandidate(params: {
   }
 
   if (!artistMatched) {
-    // Only allow unmatched artist when the full 3+ word title matches 100% AND duration is within 12s
-    if (unmatchedCandTokens.length > 0 || coreCoverage < 1 || candTokens.length < 3 || durScore < 30) {
+    // Only allow unmatched artist when the full 4+ word title matches 100% AND duration is within 12s
+    if (unmatchedCandTokens.length > 0 || rawCoreCoverage < 1 || titleMatchTokens.length < 4 || durScore < 30) {
       return -200;
     }
   }
@@ -462,25 +517,31 @@ async function resolveViaJioSaavn(
     for (const item of collectedItems) {
       let encUrl = item.encrypted_media_url || item.more_info?.encrypted_media_url || '';
       const candTitle = decodeEntities(item.song || item.title || '');
-      const candArtists = decodeEntities(
-        [item.primary_artists, item.singers, item.music].filter(Boolean).join(', ')
+      // Use actual performers (primary_artists + singers) and NOT composer credit (`music`) so piano/covers can't impersonate original artists
+      const candPerformers = decodeEntities(
+        [item.primary_artists, item.singers].filter(Boolean).join(', ')
       );
+      const candArtists = candPerformers || decodeEntities(item.music || '');
+      const candPrimaryArtists = decodeEntities(item.primary_artists || item.singers || '');
       const candDuration = Number(item.duration || item.more_info?.duration || 0);
       if (candDuration > 0 && candDuration < 65) continue;
 
       const score = scoreAudioCandidate({
         candTitle,
         candArtists,
+        candPrimaryArtists,
         candDuration,
         ytDuration,
         rawYtTitle: title,
         songCoreTokens: parsed.songCoreTokens,
         artistTokens: parsed.artistTokens,
+        primaryYtArtistTokens: parsed.primaryYtArtistTokens,
         cleanedYtTitle: parsed.cleanedTitle,
         allowExtendedVariants,
+        strictArtistField: true,
       });
 
-      const threshold = allowExtendedVariants ? 80 : 72;
+      const threshold = allowExtendedVariants ? 84 : 76;
       if (score < threshold) continue;
 
       if (!encUrl && item.id) {
@@ -680,31 +741,38 @@ async function resolveViaSoundCloud(
     score: number;
   } | null = null;
 
-  // Pass 1: Strict studio match; Pass 2: Extended playable match (live/remix of exact song+artist)
-  for (const allowExtendedVariants of [false, true]) {
-    for (const item of collectedItems) {
-      if (!item.streamable || item.policy === 'SNIP' || item.policy === 'BLOCK') continue;
-      const transcodings = item.media?.transcodings ?? [];
-      if (transcodings.length === 0) continue;
+  // Strict SoundCloud matching only: exact title, artist, and tight duration match (blocks remixes, cut clips & covers)
+  for (const item of collectedItems) {
+    if (!item.streamable || item.policy === 'SNIP' || item.policy === 'BLOCK') continue;
+    const transcodings = item.media?.transcodings ?? [];
+    if (transcodings.length === 0) continue;
 
-      const candDurSec = item.duration ? Math.round(item.duration / 1000) : 0;
-      if (candDurSec > 0 && candDurSec < 65) continue;
+    const candDurSec = item.duration ? Math.round(item.duration / 1000) : 0;
+    if (candDurSec > 0 && candDurSec < 65) continue;
 
-      const candTitle = item.title ?? '';
-      const candArtists = item.user?.username ?? '';
-      const score = scoreAudioCandidate({
-        candTitle,
-        candArtists,
-        candDuration: candDurSec,
-        ytDuration,
-        rawYtTitle: title,
-        songCoreTokens: parsed.songCoreTokens,
-        artistTokens: parsed.artistTokens,
-        cleanedYtTitle: parsed.cleanedTitle,
-        allowExtendedVariants,
-      });
+    const candTitle = item.title ?? '';
+    const candArtists = item.user?.username ?? '';
+    const uploaderMatchesPrimary =
+      parsed.primaryYtArtistTokens.length > 0 &&
+      parsed.primaryYtArtistTokens.every((t) =>
+        tokenizeMeaningful(candArtists).includes(t)
+      );
+    const score = scoreAudioCandidate({
+      candTitle,
+      candArtists,
+      candDuration: candDurSec,
+      ytDuration,
+      rawYtTitle: title,
+      songCoreTokens: parsed.songCoreTokens,
+      artistTokens: parsed.artistTokens,
+      primaryYtArtistTokens: parsed.primaryYtArtistTokens,
+      cleanedYtTitle: parsed.cleanedTitle,
+      allowExtendedVariants: false,
+      strictArtistField: false,
+      maxDurationDiff: uploaderMatchesPrimary ? 45 : 10,
+    });
 
-      if (score < (allowExtendedVariants ? 82 : 72)) continue;
+    if (score < 82) continue;
 
       // Prefer progressive MP3 or fMP4 HLS (aac_160k / audio/mp4) which our server assembles into a native MP4 stream
       const chosen =
@@ -723,8 +791,6 @@ async function resolveViaSoundCloud(
           score,
         };
       }
-    }
-    if (best) break;
   }
 
   if (!best) return null;
@@ -1038,11 +1104,13 @@ async function resolveViaAudius(
       rawYtTitle: title,
       songCoreTokens: parsed.songCoreTokens,
       artistTokens: parsed.artistTokens,
+      primaryYtArtistTokens: parsed.primaryYtArtistTokens,
       cleanedYtTitle: parsed.cleanedTitle,
       allowExtendedVariants: false,
+      strictArtistField: true,
     });
 
-    if (score < 74) continue;
+    if (score < 78) continue;
     const streamUrl =
       item.stream?.url || `https://api.audius.co/v1/tracks/${encodeURIComponent(item.id)}/stream?app_name=VIBRA`;
 
@@ -1152,10 +1220,12 @@ async function resolveViaArchiveOrg(
         rawYtTitle: title,
         songCoreTokens: parsed.songCoreTokens,
         artistTokens: parsed.artistTokens,
+        primaryYtArtistTokens: parsed.primaryYtArtistTokens,
         cleanedYtTitle: parsed.cleanedTitle,
         allowExtendedVariants: false,
+        strictArtistField: true,
       });
-      return preScore >= 74;
+      return preScore >= 78;
     });
 
     if (matchedDocs.length > 0) {

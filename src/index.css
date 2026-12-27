@@ -4,17 +4,35 @@
 @layer base {
   :root {
     --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+    --font-festival: 'Syne', 'Outfit', system-ui, sans-serif;
+    --font-retro: 'Righteous', 'Outfit', system-ui, sans-serif;
+    --font-script: 'Playfair Display', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
   html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  html,
   body {
     font-family: var(--font-sans);
-    background-color: #090A0F;
-    color: #F4F5F8;
+    background-color: #0B0718;
+    background-image:
+      radial-gradient(ellipse 70% 48% at 8% -4%, rgba(255, 46, 151, 0.28), transparent 58%),
+      radial-gradient(ellipse 65% 44% at 94% 4%, rgba(0, 245, 255, 0.22), transparent 58%),
+      radial-gradient(ellipse 58% 42% at 50% 42%, rgba(168, 85, 247, 0.16), transparent 62%),
+      radial-gradient(ellipse 55% 40% at 12% 88%, rgba(255, 190, 11, 0.14), transparent 60%),
+      radial-gradient(ellipse 52% 40% at 92% 90%, rgba(0, 245, 160, 0.14), transparent 60%);
+    background-attachment: fixed;
+    color: #F8F4FF;
     color-scheme: dark;
-    overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
   }
@@ -35,6 +53,19 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .font-festival {
+    font-family: var(--font-festival);
+  }
+
+  .font-retro-neon {
+    font-family: var(--font-retro);
+  }
+
+  .font-script-vibe {
+    font-family: var(--font-script);
+    font-style: italic;
+  }
+
   .font-lyrics-modern {
     font-family: 'Sora', 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif;
   }
@@ -53,11 +84,241 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Stylish neon & animated gradient text effects */
+@keyframes vibraTextShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.text-gradient-vibe {
+  background: linear-gradient(90deg, #FF55B8 0%, #FFCE3A 28%, #00F5FF 55%, #C084FC 82%, #FF55B8 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vibraTextShimmer 6s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 46, 151, 0.35));
+}
+
+.text-gradient-fire {
+  background: linear-gradient(90deg, #FFE066 0%, #FF7A18 45%, #FF2E97 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vibraTextShimmer 4.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(255, 115, 29, 0.42));
+}
+
+.text-gradient-aurora {
+  background: linear-gradient(90deg, #00F5FF 0%, #00F5A0 48%, #C084FC 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vibraTextShimmer 5.5s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.38));
+}
+
+.text-neon-pink {
+  text-shadow: 0 0 10px rgba(255, 46, 151, 0.72), 0 0 24px rgba(255, 46, 151, 0.38);
+}
+
+.text-neon-cyan {
+  text-shadow: 0 0 10px rgba(0, 245, 255, 0.72), 0 0 24px rgba(0, 245, 255, 0.35);
+}
+
+.text-neon-gold {
+  text-shadow: 0 0 10px rgba(255, 190, 11, 0.78), 0 0 22px rgba(255, 120, 0, 0.4);
+}
+
+.text-neon-violet {
+  text-shadow: 0 0 10px rgba(192, 132, 252, 0.75), 0 0 24px rgba(168, 85, 247, 0.4);
+}
+
+.text-neon-emerald {
+  text-shadow: 0 0 10px rgba(0, 245, 160, 0.7), 0 0 22px rgba(16, 185, 129, 0.38);
+}
+
+/* Flowing rainbow hairline border / accent bar */
+.vibra-rainbow-bar {
+  background: linear-gradient(90deg, #FF2E97, #FFBE0B, #00F5A0, #00F5FF, #A855F7, #FF2E97);
+  background-size: 300% 100%;
+  animation: vibraTextShimmer 7s linear infinite;
+}
+
+/* Khatarnak Hero Animations (GPU-only transform & opacity for silky 60fps on phones) */
+@keyframes vibraHeroPan {
+  0% {
+    transform: scale(1.06) translate3d(-1.6%, -0.8%, 0);
+  }
+  50% {
+    transform: scale(1.16) translate3d(1.6%, 1.2%, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(-1.6%, -0.8%, 0);
+  }
+}
+
+@keyframes vibraAuraOrbitA {
+  0%, 100% {
+    transform: translate3d(-12%, -10%, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(28%, 18%, 0) scale(1.22);
+    opacity: 0.85;
+  }
+}
+
+@keyframes vibraAuraOrbitB {
+  0%, 100% {
+    transform: translate3d(18%, 12%, 0) scale(1.08);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(-24%, -16%, 0) scale(0.95);
+    opacity: 0.82;
+  }
+}
+
+@keyframes vibraLaserSweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  82% {
+    opacity: 0.2;
+  }
+  100% {
+    transform: translate3d(210%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes vibraShockwave {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
+
+@keyframes vibraSpinConic {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vibraFloatParticle {
+  0% {
+    transform: translate3d(0, 12px, 0) scale(0.7);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(8px, -78px, 0) scale(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes vibraEqualizerWave {
+  0%, 100% {
+    transform: scaleY(0.24);
+  }
+  25% {
+    transform: scaleY(0.95);
+  }
+  50% {
+    transform: scaleY(0.45);
+  }
+  75% {
+    transform: scaleY(1);
+  }
+}
+
+.vibra-hero-kenburns {
+  will-change: transform;
+  animation: vibraHeroPan 16s ease-in-out infinite;
+}
+
+.vibra-hero-aura-a {
+  will-change: transform, opacity;
+  animation: vibraAuraOrbitA 7.5s ease-in-out infinite;
+}
+
+.vibra-hero-aura-b {
+  will-change: transform, opacity;
+  animation: vibraAuraOrbitB 9s ease-in-out infinite;
+}
+
+.vibra-laser-sweep {
+  will-change: transform, opacity;
+  animation: vibraLaserSweep 4.6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.vibra-laser-sweep-delayed {
+  will-change: transform, opacity;
+  animation: vibraLaserSweep 6.2s cubic-bezier(0.37, 0, 0.63, 1) 2.2s infinite;
+}
+
+.vibra-shockwave {
+  will-change: transform, opacity;
+  animation: vibraShockwave 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.vibra-shockwave-delayed {
+  will-change: transform, opacity;
+  animation: vibraShockwave 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.2s infinite;
+}
+
+.vibra-spin-border {
+  will-change: transform;
+  animation: vibraSpinConic 5.5s linear infinite;
+}
+
+.vibra-float-particle {
+  will-change: transform, opacity;
+  animation-name: vibraFloatParticle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.vibra-hero-eq-bar {
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: vibraEqualizerWave 1.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
 /* Ergonomic range sliders for touch (mobile/tablet) and mouse (PC) */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 
@@ -68,17 +329,17 @@ input[type="range"]::-webkit-slider-thumb {
   height: 14px;
   border-radius: 9999px;
   background: #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 12px rgba(255, 46, 151, 0.75), 0 1px 4px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: transform 0.15s ease;
 }
 
 input[type="range"]::-webkit-slider-thumb:hover,
 input[type="range"]::-webkit-slider-thumb:active {
-  transform: scale(1.2);
+  transform: scale(1.22);
 }
 
-/* Custom sleek dark scrollbar */
+/* Custom sleek colorful dark scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -89,12 +350,12 @@ input[type="range"]::-webkit-slider-thumb:active {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(255, 46, 151, 0.45), rgba(0, 245, 255, 0.4));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, rgba(255, 46, 151, 0.7), rgba(0, 245, 255, 0.65));
 }
 
 /* Hide horizontal scrollbar for clean carousels while preserving scroll */
@@ -106,13 +367,13 @@ input[type="range"]::-webkit-slider-thumb:active {
   scrollbar-width: none;
 }
 
-/* Animated SVG stroke draw for VIBRA opening splash logo */
+/* Animated SVG stroke draw for VIBRA opening splash logo (uniform pathLength=100, GPU-smooth) */
 @keyframes vibraStrokeDraw {
   0% {
-    stroke-dashoffset: 120;
-    opacity: 0.2;
+    stroke-dashoffset: 100;
+    opacity: 0.25;
   }
-  60% {
+  62% {
     stroke-dashoffset: 0;
     opacity: 1;
   }
@@ -122,22 +383,132 @@ input[type="range"]::-webkit-slider-thumb:active {
   }
 }
 
+@keyframes vibraLogoGlow {
+  0%, 100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.vibra-logo-glow {
+  animation: vibraLogoGlow 1.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
 .vibra-logo-path-1 {
-  stroke-dasharray: 120;
-  stroke-dashoffset: 120;
-  animation: vibraStrokeDraw 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  will-change: stroke-dashoffset, opacity;
+  animation: vibraStrokeDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.04s forwards;
 }
 
 .vibra-logo-path-2 {
-  stroke-dasharray: 120;
-  stroke-dashoffset: 120;
-  animation: vibraStrokeDraw 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  will-change: stroke-dashoffset, opacity;
+  animation: vibraStrokeDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards;
 }
 
 .vibra-logo-path-3 {
-  stroke-dasharray: 120;
-  stroke-dashoffset: 120;
-  animation: vibraStrokeDraw 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.34s forwards;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  will-change: stroke-dashoffset, opacity;
+  animation: vibraStrokeDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
+}
+
+/* Music beat visualizer animations (60fps transform-only) for Online & Offline players */
+@keyframes vibraBeatBounce {
+  0%, 100% {
+    transform: scaleY(0.18);
+  }
+  20% {
+    transform: scaleY(0.95);
+  }
+  42% {
+    transform: scaleY(0.38);
+  }
+  65% {
+    transform: scaleY(0.84);
+  }
+  82% {
+    transform: scaleY(0.28);
+  }
+}
+
+@keyframes vibraBeatBounceAlt {
+  0%, 100% {
+    transform: scaleY(0.26);
+  }
+  28% {
+    transform: scaleY(0.72);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+  74% {
+    transform: scaleY(0.34);
+  }
+}
+
+@keyframes vibraBeatGlowPulse {
+  0%, 100% {
+    transform: scale(0.985);
+    opacity: 0.45;
+  }
+  30% {
+    transform: scale(1.03);
+    opacity: 0.9;
+  }
+  60% {
+    transform: scale(1.005);
+    opacity: 0.6;
+  }
+}
+
+@keyframes vibraBeatRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  75%, 100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+.vibra-beat-bar {
+  transform-origin: bottom center;
+  will-change: transform;
+  animation-name: vibraBeatBounce;
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  animation-iteration-count: infinite;
+}
+
+.vibra-beat-bar-alt {
+  transform-origin: bottom center;
+  will-change: transform;
+  animation-name: vibraBeatBounceAlt;
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  animation-iteration-count: infinite;
+}
+
+.vibra-beat-paused {
+  animation-play-state: paused !important;
+  transform: scaleY(0.16) !important;
+  opacity: 0.45;
+  transition: transform 280ms ease, opacity 280ms ease;
+}
+
+.vibra-beat-glow {
+  animation: vibraBeatGlowPulse 1.15s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.vibra-beat-ring {
+  animation: vibraBeatRing 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {

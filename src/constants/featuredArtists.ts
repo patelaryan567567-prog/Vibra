@@ -456,22 +456,209 @@ export const FEATURED_ARTISTS: FeaturedArtistInfo[] = [
     seedQueries: ['Pritam best songs', 'Pritam romantic hits', 'Pritam party songs', 'Pritam sad songs'],
     signatureSongs: ['Kesariya', 'Ae Dil Hai Mushkil', 'Shayad', 'Badtameez Dil', 'Subhanallah', 'Kabira'],
   },
+  {
+    rank: 29,
+    name: 'Guru Randhawa',
+    tagline: 'Chart-Topping Punjabi Pop Star & Dancefloor Hitmaker',
+    primaryLanguage: 'Punjabi',
+    defaultMoods: ['trending', 'energetic', 'romantic', 'chill'],
+    avatarGradient: 'from-amber-500/35 via-rose-700/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Guru_Randhawa_005_20261026140443_500x500.jpg',
+    seedQueries: ['Guru Randhawa all songs', 'Guru Randhawa Azul Lahore High Rated Gabru', 'Guru Randhawa party hits'],
+    signatureSongs: ['Azul', 'Lahore', 'High Rated Gabru', 'Suit Suit', 'Made In India', 'Ban Ja Rani'],
+  },
+  {
+    rank: 30,
+    name: 'Talwiinder',
+    tagline: 'Haunting Indie Punjabi Lo-Fi, Synth Pop & Viral Melodies',
+    primaryLanguage: 'Punjabi',
+    defaultMoods: ['chill', 'trending', 'sad', 'romantic'],
+    avatarGradient: 'from-violet-600/35 via-indigo-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Talwiinder_002_20230302065353_500x500.jpg',
+    seedQueries: ['Talwiinder all songs', 'Talwiinder Wishes Khayaal Dhundhala', 'Talwiinder chill lofi songs'],
+    signatureSongs: ['Wishes', 'Khayaal', 'Dhundhala', 'Your Eyes', 'Tere Sang', 'Tu'],
+  },
+  {
+    rank: 31,
+    name: 'A.R. Rahman',
+    tagline: 'Oscar-Winning Maestro of Sufi, Soul & Timeless Soundtracks',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['classics', 'romantic', 'chill', 'energetic'],
+    avatarGradient: 'from-emerald-500/35 via-indigo-700/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/AR_Rahman_002_20210120084455_500x500.jpg',
+    seedQueries: ['AR Rahman best hindi songs', 'AR Rahman Kun Faya Kun Tere Bina', 'AR Rahman evergreen classics'],
+    signatureSongs: ['Kun Faya Kun', 'Tum Ho', 'Tere Bina', 'Nadaan Parinde', 'Jai Ho', 'Tu Hi Re'],
+  },
+  {
+    rank: 32,
+    name: 'Kishore Kumar',
+    tagline: 'Immortal Golden Era Legend of Joy, Romance & Nostalgia',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['classics', 'romantic', 'sad', 'chill'],
+    avatarGradient: 'from-amber-600/35 via-orange-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Kishore_Kumar_500x500.jpg',
+    seedQueries: ['Kishore Kumar best evergreen songs', 'Kishore Kumar romantic classics', 'Kishore Kumar sad songs'],
+    signatureSongs: ['Pal Pal Dil Ke Paas', 'Mere Sapnon Ki Rani', 'O Mere Dil Ke Chain', 'Yeh Shaam Mastani'],
+  },
+  {
+    rank: 33,
+    name: 'Lata Mangeshkar',
+    tagline: 'Nightingale of India — Timeless Golden Melodies & Devotion',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['classics', 'romantic', 'sad', 'chill'],
+    avatarGradient: 'from-rose-500/35 via-amber-700/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Lata_Mangeshkar_004_20230623105323_500x500.jpg',
+    seedQueries: ['Lata Mangeshkar evergreen hits', 'Lata Mangeshkar Lag Jaa Gale', 'Lata Mangeshkar romantic classics'],
+    signatureSongs: ['Lag Jaa Gale', 'Tujhe Dekha To', 'Lukka Chuppi', 'Tere Liye', 'Ajeeb Dastan Hai Yeh'],
+  },
+  {
+    rank: 34,
+    name: 'Mohammed Rafi',
+    tagline: 'Velvet Voice of Classical Indian Cinema & Eternal Romance',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['classics', 'romantic', 'sad', 'chill'],
+    avatarGradient: 'from-sky-600/35 via-slate-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Mohammed_Rafi_500x500.jpg',
+    seedQueries: ['Mohammed Rafi best evergreen songs', 'Mohammed Rafi romantic hits', 'Mohammed Rafi sad classics'],
+    signatureSongs: ['Kya Hua Tera Vada', 'Gulabi Ankhen', 'Likhe Jo Khat Tujhe', 'Chand Mera Dil'],
+  },
+  {
+    rank: 35,
+    name: 'Shaan',
+    tagline: 'Breezy 2000s Romantic Classics & Feel-Good Melodies',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['classics', 'romantic', 'chill', 'energetic'],
+    avatarGradient: 'from-cyan-500/35 via-blue-700/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Shaan_006_20261012091314_500x500.jpg',
+    seedQueries: ['Shaan best songs', 'Shaan Chand Sifarish Tanha Dil', 'Shaan romantic classics'],
+    signatureSongs: ['Chand Sifarish', 'Tanha Dil', 'Jab Se Tere Naina', 'Behti Hawa Sa Tha Woh', 'Musu Musu Hasi'],
+  },
+  {
+    rank: 36,
+    name: 'Papon',
+    tagline: 'Earthy Folk-Soul, Monsoon Acoustic & Deep Melodies',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['chill', 'romantic', 'sad', 'trending'],
+    avatarGradient: 'from-teal-500/35 via-emerald-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Papon_500x500.jpg',
+    seedQueries: ['Papon best songs', 'Papon Moh Moh Ke Dhaage Jiyein Kyun', 'Papon unplugged chill'],
+    signatureSongs: ['Moh Moh Ke Dhaage', 'Jiyein Kyun', 'Bulleya', 'Humnava', 'Kaun Mera'],
+  },
+  {
+    rank: 37,
+    name: 'Amit Trivedi',
+    tagline: 'Indie Soundscapes, Soulful Folk & High-Spirit Anthems',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['chill', 'energetic', 'romantic', 'trending'],
+    avatarGradient: 'from-indigo-500/35 via-amber-700/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Amit_Trivedi_007_20241118063149_500x500.jpg',
+    seedQueries: ['Amit Trivedi best songs', 'Amit Trivedi Namo Namo Iktara', 'Amit Trivedi Qaafirana London Thumakda'],
+    signatureSongs: ['Namo Namo', 'Iktara', 'Qaafirana', 'Love You Zindagi', 'London Thumakda'],
+  },
+  {
+    rank: 38,
+    name: 'Kailash Kher',
+    tagline: 'Mystic Sufi Powerhouse & Devotional Folk Intensity',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['chill', 'sad', 'classics', 'energetic'],
+    avatarGradient: 'from-orange-600/35 via-amber-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Kailash_Kher_003_20200114120508_500x500.jpg',
+    seedQueries: ['Kailash Kher best songs', 'Kailash Kher Teri Deewani Saiyyan', 'Kailash Kher sufi hits'],
+    signatureSongs: ['Teri Deewani', 'Saiyyan', 'Allah Ke Bande', 'Bam Lahiri', 'Tauba Tauba'],
+  },
+  {
+    rank: 39,
+    name: 'Nusrat Fateh Ali Khan',
+    tagline: 'Shahenshah-e-Qawwali — Timeless Spiritual & Sufi Mastery',
+    primaryLanguage: 'Urdu / Mix',
+    defaultMoods: ['classics', 'chill', 'sad', 'romantic'],
+    avatarGradient: 'from-emerald-600/35 via-slate-800/20 to-slate-900',
+    posterUrl: 'https://cdn-images.dzcdn.net/images/artist/49ca85b1d9a02da437cdd62c5476553d/1000x1000-000000-80-0-0.jpg',
+    seedQueries: ['Nusrat Fateh Ali Khan best qawwali', 'Nusrat Fateh Ali Khan Tumhe Dillagi Afreen', 'Nusrat Fateh Ali Khan hits'],
+    signatureSongs: ['Tumhe Dillagi', 'Afreen Afreen', 'Mere Rashke Qamar', 'Sochta Hoon', 'Yeh Jo Halka Halka Suroor'],
+  },
+  {
+    rank: 40,
+    name: 'Anirudh Ravichander',
+    tagline: 'Pan-India Blockbuster Beats, Mass Anthems & Pop Hooks',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['energetic', 'trending', 'romantic', 'chill'],
+    avatarGradient: 'from-rose-600/35 via-violet-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Anirudh_Ravichander_003_20260121134149_500x500.jpg',
+    seedQueries: ['Anirudh Ravichander top hits', 'Anirudh Chaleya Zinda Banda Hukum', 'Anirudh party anthems'],
+    signatureSongs: ['Chaleya', 'Zinda Banda', 'Hukum', 'Why This Kolaveri Di', 'Arabic Kuthu'],
+  },
+  {
+    rank: 41,
+    name: 'Himesh Reshammiya',
+    tagline: 'Nostalgic 2000s Chartbusters, Suroor & High-Energy Hooks',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['classics', 'energetic', 'romantic', 'sad'],
+    avatarGradient: 'from-red-600/35 via-pink-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Himesh_Reshammiya_500x500.jpg',
+    seedQueries: ['Himesh Reshammiya best songs', 'Himesh Reshammiya Tera Suroor Aashiq Banaya', 'Himesh dance hits'],
+    signatureSongs: ['Tera Suroor', 'Aashiq Banaya Aapne', 'Jhalak Dikhlaja', 'Hookah Bar', 'Teri Meri'],
+  },
+  {
+    rank: 42,
+    name: 'Sachet Tandon',
+    tagline: 'Intense Modern Cinema Anthems, Heartbreak & Bhakti Hits',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['trending', 'sad', 'romantic', 'energetic'],
+    avatarGradient: 'from-indigo-600/35 via-blue-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Sachet_Tandon_20191129105330_500x500.jpg',
+    seedQueries: ['Sachet Tandon Parampara songs', 'Sachet Tandon Bekhayali Maiyya Mainu Malang Sajna'],
+    signatureSongs: ['Bekhayali', 'Maiyya Mainu', 'Malang Sajna', 'Har Har Shambhu', 'Mere Sohneya'],
+  },
+  {
+    rank: 43,
+    name: 'Asees Kaur',
+    tagline: 'Radiant Modern Duets, Wedding Favorites & Soulful Pop',
+    primaryLanguage: 'Hindi',
+    defaultMoods: ['romantic', 'trending', 'energetic', 'chill'],
+    avatarGradient: 'from-pink-500/35 via-purple-700/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Asees_Kaur_007_20250303070610_500x500.jpg',
+    seedQueries: ['Asees Kaur best songs', 'Asees Kaur Raataan Lambiyan Ve Maahi', 'Asees Kaur romantic hits'],
+    signatureSongs: ['Raataan Lambiyan', 'Ve Maahi', 'Makhna', 'Bolna', 'Chogada'],
+  },
+  {
+    rank: 44,
+    name: 'Parmish Verma',
+    tagline: 'Desi Swag, Punjabi Street Anthems & Driving Basslines',
+    primaryLanguage: 'Punjabi',
+    defaultMoods: ['energetic', 'trending', 'chill', 'sad'],
+    avatarGradient: 'from-yellow-600/35 via-stone-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Parmish_Verma_001_20240220103750_500x500.jpg',
+    seedQueries: ['Parmish Verma all songs', 'Parmish Verma Gaal Ni Kadni Shada', 'Parmish Verma Punjabi hits'],
+    signatureSongs: ['Gaal Ni Kadni', 'Shada', 'Sab Fade Jange', 'Le Chakk Main Aa Gya', 'Rubicon Drill'],
+  },
+  {
+    rank: 45,
+    name: 'Arjan Dhillon',
+    tagline: 'Poetic Punjabi Storytelling, Folk Roots & Modern Hip-Hop',
+    primaryLanguage: 'Punjabi',
+    defaultMoods: ['trending', 'energetic', 'chill', 'sad'],
+    avatarGradient: 'from-emerald-700/35 via-zinc-800/20 to-slate-900',
+    posterUrl: 'https://c.saavncdn.com/artists/Arjan_Dhillon_001_20260525181943_500x500.jpg',
+    seedQueries: ['Arjan Dhillon all songs', 'Arjan Dhillon Danabaad Mandeer Thabba Ku Zulfan', 'Arjan Dhillon hits'],
+    signatureSongs: ['Danabaad', 'Mandeer', 'Thabba Ku Zulfan', 'Maharani Jindan', '25-25'],
+  },
 ];
 
 const SAD_RE =
-  /\b(sad|heartbreak|dard|bewafa|judai|tanhai|rona|tears|broken|khoya|alvida|channa\s*mereya|agar\s*tum\s*saath|tum\s*hi\s*aana|lut\s*gaye|pachtaoge|filhall|qismat|mann\s*bharryaa|kya\s*loge\s*tum|tadap\s*tadap|abhi\s*mujh\s*mein|kal\s*ho\s*naa\s*ho|bhula\s*dunga|ek\s*tarfa|zaroori\s*tha|jag\s*soona|tu\s*jaane\s*na|woh\s*lamhe|295|the\s*last\s*ride|no\s*love|gumaan|downers\s*at\s*dusk|husn|baarishein|chale\s*aana|main\s*rahoon|pehle\s*bhi\s*main|raanjhan|bedardeya|hamari\s*adhuri|ae\s*dil\s*hai\s*mushkil|bekhayali|kabira|shayad|phir\s*bhi\s*tumko|khairiyat|tujhe\s*kitna\s*chahein|kalank|muskurane|hawayein|thodi\s*jagah|bandeya|naina|lo\s*maan\s*liya|sanam\s*teri\s*kasam|aayat|laal\s*ishq|fitoor|binte\s*dil|dua|judaai|phir\s*le\s*aya\s*dil| Milne\s*Hai\s*Mujhse\s*Aayi|chahun\s*main\s*ya\s*naa|bulleya)\b/i;
+  /\b(sad|heartbreak|dard|bewafa|judai|tanhai|rona|tears|broken|khoya|alvida|channa\s*mereya|agar\s*tum\s*saath|tum\s*hi\s*aana|lut\s*gaye|pachtaoge|filhall|qismat|mann\s*bharryaa|kya\s*loge\s*tum|tadap\s*tadap|abhi\s*mujh\s*mein|kal\s*ho\s*naa\s*ho|bhula\s*dunga|ek\s*tarfa|zaroori\s*tha|jag\s*soona|tu\s*jaane\s*na|woh\s*lamhe|295|the\s*last\s*ride|no\s*love|gumaan|downers\s*at\s*dusk|husn|baarishein|chale\s*aana|main\s*rahoon|pehle\s*bhi\s*main|raanjhan|bedardeya|hamari\s*adhuri|ae\s*dil\s*hai\s*mushkil|bekhayali|kabira|shayad|phir\s*bhi\s*tumko|khairiyat|tujhe\s*kitna\s*chahein|kalank|muskurane|hawayein|thodi\s*jagah|bandeya|naina|lo\s*maan\s*liya|sanam\s*teri\s*kasam|aayat|laal\s*ishq|fitoor|binte\s*dil|dua|judaai|phir\s*le\s*aya\s*dil|milne\s*hai\s*mujhse\s*aayi|chahun\s*main\s*ya\s*naa|bulleya|lag\s*jaa\s*gale|kya\s*hua\s*tera\s*vada|lukka\s*chuppi)\b/i;
 
 const ENERGETIC_RE =
-  /\b(party|dance|club|banger|dj|remix|beat|rap|hip\s*hop|bhangra|workout|millionaire|brown\s*rang|blue\s*eyes|desi\s*kalakaar|dope\s*shope|angrezi\s*beat|lungi\s*dance|so\s*high|same\s*beef|levels|goat|g\.o\.a\.t|born\s*to\s*shine|tauba\s*tauba|winning\s*speech|softly|white\s*brown\s*black|cheques|still\s*rollin|elevated|brown\s*munde|kala\s*chashma|dilbar|garmi|aankh\s*marey|kar\s*gayi\s*chull|jugnu|genda\s*phool|paani\s*paani|dj\s*waley\s*babu|sheila|beedi|kamli|dhoom|badtameez\s*dil|chogada|ghungroo|jhoome\s*jo\s*pathaan|nashe\s*si\s*chadh\s*gayi|sooraj\s*dooba\s*hain|dilliwaali\s*girlfriend|galat\s*baat\s*hai|first\s*class|palat|shanivaar\s*raati|tukur\s*tukur|ullu\s*ka\s*pattha|galti\s*se\s*mistake|chaleya|besharam\s*rang|what\s*jhumka|lenge|balam\s*pichkari)\b/i;
+  /\b(party|dance|club|banger|dj|remix|beat|rap|hip\s*hop|bhangra|workout|millionaire|brown\s*rang|blue\s*eyes|desi\s*kalakaar|dope\s*shope|angrezi\s*beat|lungi\s*dance|so\s*high|same\s*beef|levels|goat|g\.o\.a\.t|born\s*to\s*shine|tauba\s*tauba|winning\s*speech|softly|white\s*brown\s*black|cheques|still\s*rollin|elevated|brown\s*munde|kala\s*chashma|dilbar|garmi|aankh\s*marey|kar\s*gayi\s*chull|jugnu|genda\s*phool|paani\s*paani|dj\s*waley\s*babu|sheila|beedi|kamli|dhoom|badtameez\s*dil|chogada|ghungroo|jhoome\s*jo\s*pathaan|nashe\s*si\s*chadh\s*gayi|sooraj\s*dooba\s*hain|dilliwaali\s*girlfriend|galat\s*baat\s*hai|first\s*class|palat|shanivaar\s*raati|tukur\s*tukur|ullu\s*ka\s*pattha|galti\s*se\s*mistake|chaleya|besharam\s*rang|what\s*jhumka|lenge|balam\s*pichkari|lahore|high\s*rated\s*gabru|azul|zinda\s*banda|hukum|aashiq\s*banaya|hookah\s*bar|gaal\s*ni\s*kadni|london\s*thumakda)\b/i;
 
 const CHILL_RE =
-  /\b(chill|lofi|lo-fi|unplugged|acoustic|slowed|reverb|sufi|indie|coke\s*studio|mtv\s*unplugged|kun\s*faya\s*kun|ilahi|masakali|jo\s*tum\s*mere\s*ho|gul|alag\s*aasmaan|afreen|tajdar|pasoori|jhol|iraaday|waalian|with\s*you|summer\s*high|excuses|one\s*love|soulmate|hass\s*hass|naina|tu\s*aake\s*dekhle|mast\s*magan|kabira|safar|qaafirana|raabta|samjhawan|ilahi|phir\s*se\s*ud\s*chala|mitwa|ikhlaas|khamoshiyan|saware|enat|bairiya|tere\s*hawale|apna\s*bana\s*le|heeriye|satranga|ve\s*kamleya)\b/i;
+  /\b(chill|lofi|lo-fi|unplugged|acoustic|slowed|reverb|sufi|indie|coke\s*studio|mtv\s*unplugged|kun\s*faya\s*kun|ilahi|masakali|jo\s*tum\s*mere\s*ho|gul|alag\s*aasmaan|afreen|tajdar|pasoori|jhol|iraaday|waalian|with\s*you|summer\s*high|excuses|one\s*love|soulmate|hass\s*hass|naina|tu\s*aake\s*dekhle|mast\s*magan|kabira|safar|qaafirana|raabta|samjhawan|phir\s*se\s*ud\s*chala|mitwa|ikhlaas|khamoshiyan|saware|enat|bairiya|tere\s*hawale|apna\s*bana\s*le|heeriye|satranga|ve\s*kamleya|wishes|khayaal|dhundhala|moh\s*moh\s*ke\s*dhaage|iktara|saiyyan|teri\s*deewani)\b/i;
 
 const CLASSICS_RE =
-  /\b(90s|evergreen|classic|old|golden|retro|199\d|200[0-9]|201[0-4]|tip\s*tip\s*barsa|kuch\s*kuch\s*hota\s*hai|pardesi\s*pardesi|chura\s*ke\s*dil|tujhe\s*dekha\s*to|dheere\s*dheere\s*se|mera\s*dil\s*bhi|pehla\s*nasha|suraj\s*hua\s*maddham|sandese\s*aate|kal\s*ho\s*naa\s*ho|saathiya|yaaron|tadap\s*tadap|tu\s*hi\s*meri\s*shab|zara\s*sa|tere\s*naam|agar\s*tum\s*mil\s*jao|teri\s*ore|beedi|tum\s*hi\s*ho|aashiqui\s*2|kabhi\s*jo\s*baadal|suno\s*na\s*sangemarmar|mast\s*magan|raabta|dua|phir\s*mohabbat)\b/i;
+  /\b(90s|80s|70s|evergreen|classic|old|golden|retro|19[6-9]\d|200[0-9]|201[0-4]|tip\s*tip\s*barsa|kuch\s*kuch\s*hota\s*hai|pardesi\s*pardesi|chura\s*ke\s*dil|tujhe\s*dekha\s*to|dheere\s*dheere\s*se|mera\s*dil\s*bhi|pehla\s*nasha|suraj\s*hua\s*maddham|sandese\s*aate|kal\s*ho\s*naa\s*ho|saathiya|yaaron|tadap\s*tadap|tu\s*hi\s*meri\s*shab|zara\s*sa|tere\s*naam|agar\s*tum\s*mil\s*jao|teri\s*ore|beedi|tum\s*hi\s*ho|aashiqui\s*2|kabhi\s*jo\s*baadal|suno\s*na\s*sangemarmar|mast\s*magan|raabta|dua|phir\s*mohabbat|pal\s*pal\s*dil|lag\s*jaa\s*gale|gulabi\s*ankhen|chand\s*sifarish|tera\s*suroor)\b/i;
 
 const ROMANTIC_RE =
-  /\b(love|romantic|ishq|pyar|pyaar|dil|sanam|jaan|mohabbat|aashiqui|sajni|kesariya|tum\s*hi\s*ho|apna\s*bana\s*le|raataan\s*lambiyan|humnava|tujhe\s*kitna\s*chahein|bol\s*do\s*na\s*zara|jab\s*tak|wajah\s*tum\s*ho|lover|do\s*you\s*know|mile\s*ho\s*tum|ve\s*kamleya|teri\s*ore|deewani\s*mastani|saans|admiring\s*you|tera\s*hone\s*laga|jeene\s*laga|dil\s*diyan\s*gallan|khuda\s*jaane|labon\s*ko|tera\s*zikr|mahiye\s*jinna|maan\s*meri\s*jaan|tum\s*se\s*hi|pee\s*loon|subhanallah|o\s*maahi|heeriye|shayad|chaleya|satranga|tere\s*hawale|zaalima|gerua|janam\s*janam|mareez\s*e\s*ishq|pal)\b/i;
+  /\b(love|romantic|ishq|pyar|pyaar|dil|sanam|jaan|mohabbat|aashiqui|sajni|kesariya|tum\s*hi\s*ho|apna\s*bana\s*le|raataan\s*lambiyan|humnava|tujhe\s*kitna\s*chahein|bol\s*do\s*na\s*zara|jab\s*tak|wajah\s*tum\s*ho|lover|do\s*you\s*know|mile\s*ho\s*tum|ve\s*kamleya|teri\s*ore|deewani\s*mastani|saans|admiring\s*you|tera\s*hone\s*laga|jeene\s*laga|dil\s*diyan\s*gallan|khuda\s*jaane|labon\s*ko|tera\s*zikr|mahiye\s*jinna|maan\s*meri\s*jaan|tum\s*se\s*hi|pee\s*loon|subhanallah|o\s*maahi|heeriye|shayad|chaleya|satranga|tere\s*hawale|zaalima|gerua|janam\s*janam|mareez\s*e\s*ishq|pal|maiyya\s*mainu|malang\s*sajna|ve\s*maahi|suit\s*suit|ban\s*ja\s*rani|tum\s*ho)\b/i;
 
 export function classifyArtistTrackCategories(
   title: string,
@@ -510,24 +697,24 @@ export function classifyArtistTrackCategories(
   ) {
     const artistLower = artist.toLowerCase();
     if (
-      /honey\s*singh|badshah|sidhu\s*moose|karan\s*aujla|shubh|neha\s*kakkar|sunidhi/.test(
+      /honey\s*singh|badshah|sidhu\s*moose|karan\s*aujla|shubh|neha\s*kakkar|sunidhi|guru\s*randhawa|anirudh|parmish|arjan\s*dhillon|himesh/.test(
         artistLower
       )
     ) {
       categories.add('energetic');
       if (indexInList % 3 === 1) categories.add('chill');
       if (indexInList % 4 === 2) categories.add('romantic');
-    } else if (/alka\s*yagnik|kumar\s*sanu|udit\s*narayan|sonu\s*nigam|kk\b/.test(artistLower)) {
+    } else if (/alka\s*yagnik|kumar\s*sanu|udit\s*narayan|sonu\s*nigam|kk\b|kishore\s*kumar|lata\s*mangeshkar|mohammed\s*rafi|shaan|nusrat/.test(artistLower)) {
       categories.add('classics');
       categories.add(indexInList % 3 === 0 ? 'sad' : 'romantic');
-    } else if (/anuv\s*jain|talha\s*anjum|ap\s*dhillon|mohit\s*chauhan/.test(artistLower)) {
+    } else if (/anuv\s*jain|talha\s*anjum|ap\s*dhillon|mohit\s*chauhan|talwiinder|papon|kailash\s*kher|amit\s*trivedi/.test(artistLower)) {
       categories.add('chill');
       categories.add(indexInList % 2 === 0 ? 'romantic' : 'sad');
-    } else if (/b\s*praak/.test(artistLower)) {
+    } else if (/b\s*praak|sachet/.test(artistLower)) {
       categories.add('sad');
       if (indexInList % 2 === 0) categories.add('romantic');
     } else {
-      // Versatile singers (Arijit Singh, Shreya Ghoshal, Jubin Nautiyal, Armaan Malik, Atif Aslam, etc.)
+      // Versatile singers (Arijit Singh, Shreya Ghoshal, Jubin Nautiyal, Armaan Malik, Atif Aslam, A.R. Rahman, Asees Kaur, etc.)
       categories.add('romantic');
       const mod = indexInList % 5;
       if (mod === 1) categories.add('sad');

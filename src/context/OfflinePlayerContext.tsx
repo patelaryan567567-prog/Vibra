@@ -157,10 +157,7 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
   const [isExpanded, setIsExpanded] = useState(false);
   const [mobilePlayerView, setMobilePlayerView] = useState<'player' | 'queue' | 'lyrics'>('player');
   const [isQueueOpen, setIsQueueOpen] = useState(false);
-  const [isBackgroundPlay, setIsBackgroundPlay] = useState<boolean>(() => {
-    const saved = localStorage.getItem('vibra_bg_play');
-    return saved === null ? true : saved === 'true';
-  });
+  const [isBackgroundPlay, setIsBackgroundPlay] = useState<boolean>(true);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [isYieldedToOnline, setIsYieldedToOnline] = useState(false);
 
@@ -1302,20 +1299,14 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const toggleBackgroundPlay = useCallback(() => {
-    setIsBackgroundPlay((prev) => {
-      const next = !prev;
-      localStorage.setItem('vibra_bg_play', String(next));
-      if (next && isPlaying) {
-        startWebAudioKeepAlive();
-        pokeBackgroundKeepAlive();
-        void acquirePlaybackWakeLock();
-      } else if (!next) {
-        stopWebAudioKeepAlive();
-        void releasePlaybackWakeLock();
-      }
-      showToast(next ? 'Background continuity enabled for My Music' : 'Background continuity paused');
-      return next;
-    });
+    setIsBackgroundPlay(true);
+    localStorage.setItem('vibra_bg_play', 'true');
+    if (isPlaying) {
+      startWebAudioKeepAlive();
+      pokeBackgroundKeepAlive();
+      void acquirePlaybackWakeLock();
+    }
+    showToast('Background playback is always active');
   }, [isPlaying, showToast]);
 
   const jumpToOfflineQueueIndex = useCallback(
@@ -1630,12 +1621,20 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
           if (isSilentWarmupRef.current) return;
           const a = e.currentTarget;
           const dur = a.duration;
-          if (Number.isFinite(dur) && dur > 3) {
+          const knownDur =
+            currentTrack?.durationSeconds && currentTrack.durationSeconds > 0
+              ? currentTrack.durationSeconds
+              : parseDurationLabel(currentTrack?.duration);
+          const isReliable = Number.isFinite(dur) && dur > 3 && (knownDur <= 0 || dur >= knownDur * 0.85);
+          if (isReliable) {
             durationRef.current = dur;
             setDuration(dur);
             if (pendingSeekSecRef.current > 0.5) {
               applyPendingSeek(a);
             }
+          } else if (knownDur > 0) {
+            durationRef.current = knownDur;
+            setDuration(knownDur);
           }
         }}
         onTimeUpdate={(e) => {
@@ -1647,7 +1646,14 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
             if (pendingSeekSecRef.current > 0.5) return;
           }
           const cur = a.currentTime;
-          const dur = Number.isFinite(a.duration) && a.duration > 3 ? a.duration : currentTrack?.durationSeconds || 0;
+          const knownDur =
+            currentTrack?.durationSeconds && currentTrack.durationSeconds > 0
+              ? currentTrack.durationSeconds
+              : parseDurationLabel(currentTrack?.duration);
+          const dur =
+            Number.isFinite(a.duration) && a.duration > 3 && (knownDur <= 0 || a.duration >= knownDur * 0.85)
+              ? a.duration
+              : knownDur || durationRef.current || 0;
           if (Number.isFinite(cur)) {
             currentTimeRef.current = cur;
             setCurrentTime(cur);

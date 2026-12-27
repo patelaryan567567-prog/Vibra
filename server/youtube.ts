@@ -13,7 +13,7 @@ import {
 
 const YT_API_BASE = 'https://www.googleapis.com/youtube/v3';
 const FETCH_TIMEOUT_MS = 8000;
-const DISK_CACHE_PATH = '/tmp/vibra-yt-cache-v2.json';
+const DISK_CACHE_PATH = '/tmp/vibra-yt-cache-v3.json';
 
 export class YouTubeApiError extends Error {
   status: number;
@@ -821,14 +821,14 @@ async function fetchPlaylistTracks(
 const TRENDING_POOLS_BY_LANG: Record<IndiaLanguageFilter, { primary: string[]; secondary?: string[] }> = {
   all: {
     primary: [
-      'Talha Anjum OR Kaifi Khalil OR AUR OR Afusic OR Hasan Raheem official',
-      'Jhol Coke Studio OR Pal Pal Afusic OR Ishq Faheem Abdullah OR Tu Hai Kahan OR Wishes Talwiinder official',
-      'Karan Aujla OR Shubh OR AP Dhillon OR Anuv Jain OR Faheem Abdullah official music video',
+      'Arijit Singh OR Diljit Dosanjh OR Karan Aujla OR Shreya Ghoshal OR Anirudh official music video',
+      'Badshah OR Vishal Mishra OR AP Dhillon OR Shubh OR Pritam official music video',
+      'T-Series OR Sony Music India OR Zee Music Company hit songs official video',
     ],
     secondary: [
       'Karan Aujla OR Diljit Dosanjh OR Shubh OR Anuv Jain OR Arijit Singh official music video',
       'Karan Aujla OR Sidhu Moose Wala OR Badshah OR Vishal Mishra OR Talwiinder official video',
-      'Talha Anjum OR Maanu OR Abdul Hannan OR Bayaan OR Asim Azhar official video',
+      'Honey Singh OR Neha Kakkar OR Jubin Nautiyal OR Darshan Raval OR King official video',
     ],
   },
   hindi: {
@@ -864,7 +864,7 @@ const TRENDING_POOLS_BY_LANG: Record<IndiaLanguageFilter, { primary: string[]; s
 let trendingRotation = 0;
 
 const VIRAL_UPLOAD_CHANNELS_BY_LANG: Record<IndiaLanguageFilter, string[]> = {
-  all: ['KaranAujla', 'cokestudio', 'SpeedRecords', 'tseries', 'TalhaAnjum', 'AnuvJain'],
+  all: ['tseries', 'SonyMusicIndia', 'zeemusiccompany', 'KaranAujla', 'DiljitDosanjh', 'SpeedRecords'],
   hindi: ['tseries', 'zeemusiccompany', 'SonyMusicIndia', 'yrf', 'ArijitSingh', 'AnuvJain'],
   punjabi: ['KaranAujla', 'SpeedRecords', 'DesiMelodies', 'DiljitDosanjh', 'APDHILLON', 'SidhuMooseWalaOfficial'],
   mix: ['cokestudio', 'TalhaAnjum', 'KaifiKhalil', 'HasanRaheem', 'AtifAslam', 'AnuvJain'],
@@ -910,7 +910,7 @@ export async function getTrendingMusic(
 
   return coalesce(`${cacheKey}:${forceRefresh ? trendingRotation : 'steady'}`, async () => {
     const chartRegion = lang === 'english' && safeRegion === 'IN' ? 'US' : safeRegion;
-    const shouldFetchUrduMixChart = safeRegion === 'IN' && (lang === 'all' || lang === 'mix');
+    const shouldFetchUrduMixChart = safeRegion === 'IN' && lang === 'mix';
 
     let firstYouTubeError: YouTubeApiError | null = null;
     const safeChart = (reg: string, max: number) =>
@@ -1013,18 +1013,32 @@ export async function getTrendingMusic(
       merged.push({ ...track, category: 'trending' });
     };
 
-    const rotatedChartTracks =
-      trendingRotation > 0 && chartTracks.length > 4
-        ? [
-            ...chartTracks.slice((trendingRotation * 4) % chartTracks.length),
-            ...chartTracks.slice(0, (trendingRotation * 4) % chartTracks.length),
-          ]
+    // Rank live regional YouTube mostPopular chart tracks by actual play count so the most famous/played song leads
+    const rankedChartTracks =
+      inChartTracks.length > 0 && lang !== 'mix'
+        ? [...inChartTracks].sort((a, b) => (b.viewCountRaw ?? 0) - (a.viewCountRaw ?? 0))
         : chartTracks;
 
-    const loopLen = Math.max(searchViralTracks.length, rotatedChartTracks.length);
+    const rotatedChartTracks =
+      trendingRotation > 0 && rankedChartTracks.length > 4
+        ? [
+            ...rankedChartTracks.slice((trendingRotation * 4) % rankedChartTracks.length),
+            ...rankedChartTracks.slice(0, (trendingRotation * 4) % rankedChartTracks.length),
+          ]
+        : rankedChartTracks;
+
+    const rankedSearchTracks = [...searchViralTracks].sort(
+      (a, b) => (b.viewCountRaw ?? 0) - (a.viewCountRaw ?? 0)
+    );
+
+    // Real regional chart tracks lead FIRST, interleaved after the top hits with top-played search tracks
+    for (let i = 0; i < Math.min(4, rotatedChartTracks.length); i++) {
+      pushUnique(rotatedChartTracks[i]);
+    }
+    const loopLen = Math.max(rankedSearchTracks.length, rotatedChartTracks.length);
     for (let i = 0; i < loopLen; i++) {
-      if (searchViralTracks[i]) pushUnique(searchViralTracks[i]);
-      if (rotatedChartTracks[i]) pushUnique(rotatedChartTracks[i]);
+      if (rotatedChartTracks[i + 4]) pushUnique(rotatedChartTracks[i + 4]);
+      if (rankedSearchTracks[i]) pushUnique(rankedSearchTracks[i]);
     }
 
     if (merged.length === 0) {

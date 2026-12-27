@@ -5,7 +5,6 @@ import {
   ChevronDown,
   Disc3,
   HardDrive,
-  Headphones,
   ListMusic,
   Maximize2,
   Mic2,
@@ -30,6 +29,7 @@ import { useAmbientColor } from '../utils/ambientColor';
 import { formatSeconds, parseDurationLabel } from '../utils/format';
 import { formatBytes } from '../utils/offlineMusicDb';
 import { LyricsPanel } from './LyricsPanel';
+import { AudioBeats } from './AudioBeats';
 
 interface OfflinePersistentPlayerProps {
   onAddToOfflinePlaylist: (track: OfflineTrack) => void;
@@ -56,7 +56,6 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
     isExpanded,
     mobilePlayerView,
     isQueueOpen,
-    isBackgroundPlay,
     playerError,
     removeFromOfflineQueue,
     moveOfflineQueueItem,
@@ -70,7 +69,6 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
     toggleMute,
     cycleRepeat,
     toggleShuffle,
-    toggleBackgroundPlay,
     setIsExpanded,
     setMobilePlayerView,
     setIsQueueOpen,
@@ -87,15 +85,28 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
   useEffect(() => {
     if (!isExpanded) {
       setMobilePlayerView('player');
+      return;
     }
-  }, [isExpanded, setMobilePlayerView]);
+    if (!currentTrack) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isExpanded, currentTrack, setMobilePlayerView]);
 
   if (!currentTrack) return null;
 
+  const trackKnownDuration =
+    currentTrack.durationSeconds && currentTrack.durationSeconds > 0
+      ? currentTrack.durationSeconds
+      : parseDurationLabel(currentTrack.duration);
   const effectiveDuration =
-    duration > 0
-      ? duration
-      : currentTrack.durationSeconds || parseDurationLabel(currentTrack.duration);
+    trackKnownDuration > 0 && (duration <= 0 || duration < trackKnownDuration * 0.85)
+      ? trackKnownDuration
+      : duration > 0
+        ? duration
+        : trackKnownDuration;
   const progressPct =
     effectiveDuration > 0 ? Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100)) : 0;
   const effectiveVolumePct = isMuted ? 0 : Math.min(100, Math.max(0, volume));
@@ -136,20 +147,6 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={toggleBackgroundPlay}
-                  aria-label={isBackgroundPlay ? 'Turn off background playback' : 'Turn on background playback'}
-                  className={`hidden md:flex min-h-[38px] px-2.5 rounded-xl items-center gap-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    isBackgroundPlay
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
-                  }`}
-                >
-                  <Headphones className="w-4 h-4" />
-                  <span>Bg Play</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={() => onAddToOfflinePlaylist(currentTrack)}
@@ -208,14 +205,16 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                   mobilePlayerView !== 'player' ? 'hidden md:flex' : 'flex flex-1 min-h-0'
                 } md:h-full md:col-span-7 flex-col justify-between gap-2 sm:gap-2.5 min-w-0 overflow-hidden`}
               >
-                <div className="relative flex-1 min-h-[120px] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-[#0F1722] via-[#11131A] to-[#0B0D14] border border-white/[0.08] shadow-2xl flex items-center justify-center p-4">
+                <div className="relative flex-1 min-h-[120px] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-[#0F1722] via-[#11131A] to-[#0B0D14] border border-white/[0.08] shadow-2xl flex items-center justify-center p-4 pb-16 sm:pb-20">
                   {currentTrack.artworkDataUrl ? (
                     <>
                       <img
                         src={currentTrack.artworkDataUrl}
                         alt=""
                         aria-hidden="true"
-                        className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-35 scale-110"
+                        className={`absolute inset-0 w-full h-full object-cover blur-2xl scale-110 transition-opacity duration-500 ${
+                          isPlaying && !isBuffering ? 'opacity-50 vibra-beat-glow' : 'opacity-30'
+                        }`}
                       />
                       <img
                         src={currentTrack.artworkDataUrl}
@@ -225,13 +224,28 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                     </>
                   ) : (
                     <div className="relative flex flex-col items-center justify-center text-center gap-3">
-                      <div
-                        className={`w-32 h-32 sm:w-44 sm:h-44 rounded-full bg-gradient-to-br from-emerald-500/25 via-[#4F6BFF]/25 to-[#8B5CF6]/20 border border-emerald-400/30 flex items-center justify-center shadow-[0_0_50px_rgba(16,185,129,0.2)] ${
-                          isPlaying ? 'animate-[spin_14s_linear_infinite]' : ''
-                        }`}
-                      >
-                        <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-full bg-[#0D1017] border border-white/15 flex items-center justify-center">
-                          <Disc3 className="w-10 h-10 sm:w-12 sm:h-12 text-emerald-400" />
+                      <div className="relative flex items-center justify-center">
+                        {isPlaying && !isBuffering && (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="absolute w-36 h-36 sm:w-52 sm:h-52 rounded-full border border-emerald-400/50 vibra-beat-ring pointer-events-none"
+                            />
+                            <span
+                              aria-hidden="true"
+                              style={{ animationDelay: '0.75s' }}
+                              className="absolute w-36 h-36 sm:w-52 sm:h-52 rounded-full border border-[#38BDF8]/40 vibra-beat-ring pointer-events-none"
+                            />
+                          </>
+                        )}
+                        <div
+                          className={`relative z-10 w-32 h-32 sm:w-44 sm:h-44 rounded-full bg-gradient-to-br from-emerald-500/25 via-[#4F6BFF]/25 to-[#8B5CF6]/20 border border-emerald-400/30 flex items-center justify-center shadow-[0_0_50px_rgba(16,185,129,0.22)] ${
+                            isPlaying ? 'animate-[spin_14s_linear_infinite]' : ''
+                          }`}
+                        >
+                          <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-full bg-[#0D1017] border border-white/15 flex items-center justify-center">
+                            <Disc3 className="w-10 h-10 sm:w-12 sm:h-12 text-emerald-400" />
+                          </div>
                         </div>
                       </div>
                       <span className="font-mono-tabular text-[11px] font-semibold tracking-wider uppercase text-emerald-300/90">
@@ -239,6 +253,18 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                       </span>
                     </div>
                   )}
+
+                  {/* Live Animated Music Beats Visualizer (Offline Stage) */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 pb-3 sm:pb-4 pt-8 bg-gradient-to-t from-black/85 via-black/35 to-transparent">
+                    <AudioBeats
+                      isPlaying={isPlaying}
+                      isBuffering={isBuffering}
+                      variant="stage"
+                      accentGradient="linear-gradient(to top, #10B981, #38BDF8)"
+                      accentColor="#34D399"
+                      barCount={26}
+                    />
+                  </div>
 
                   {playerError && (
                     <div className="absolute inset-x-3 bottom-3 z-20 rounded-xl bg-rose-950/90 border border-rose-500/40 px-3 py-2 text-xs text-rose-100">
@@ -605,30 +631,6 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                     </span>
                   </div>
                 </div>
-
-                {/* Mobile Quick Utility Row (< 640px) */}
-                <div className="sm:hidden grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={toggleBackgroundPlay}
-                    className={`min-h-[38px] px-2 py-1 rounded-xl flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors border ${
-                      isBackgroundPlay
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                        : 'bg-[#090A0F] text-slate-300 border-white/[0.08] hover:text-white'
-                    }`}
-                  >
-                    <Headphones className="w-3.5 h-3.5" />
-                    <span>Bg Play</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onAddToOfflinePlaylist(currentTrack)}
-                    className="min-h-[38px] px-2 py-1 rounded-xl flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap bg-[#090A0F] text-slate-300 border border-white/[0.08] hover:text-white transition-colors"
-                  >
-                    <PlusSquare className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Add Playlist</span>
-                  </button>
-                </div>
               </div>
             </div>
           </div>
@@ -750,22 +752,22 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
       {!isExpanded && (
         <div
           style={{ borderTopColor: ambient.glowStrong }}
-          className="fixed bottom-[56px] md:bottom-0 left-0 md:left-[76px] lg:left-56 xl:left-64 right-0 z-40 bg-[#0D1117]/98 backdrop-blur-xl border-t shadow-[0_-8px_30px_rgba(0,0,0,0.7)] transition-colors duration-500"
+          className="fixed bottom-[56px] md:bottom-0 left-0 md:left-[76px] lg:left-56 xl:left-64 right-0 z-40 bg-[#0B0F15]/96 backdrop-blur-2xl border-t shadow-[0_-10px_32px_rgba(0,0,0,0.78)] transition-colors duration-500"
         >
           {/* Row 1: Colored Seek Bar with Timestamps */}
           <div className="px-3 sm:px-4 lg:px-6 pt-1.5 pb-0.5 flex items-center gap-2">
-            <span className="font-mono-tabular text-[11px] font-semibold text-emerald-300 min-w-[38px] sm:min-w-[42px] whitespace-nowrap text-right shrink-0">
+            <span className="font-mono-tabular text-[10px] sm:text-[11px] font-semibold text-emerald-300 min-w-[34px] sm:min-w-[42px] whitespace-nowrap text-right shrink-0">
               {formatSeconds(currentTime)}
             </span>
-            <div className="relative flex-1 h-4 flex items-center group px-1">
-              <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+            <div className="relative flex-1 h-3.5 sm:h-4 flex items-center group px-1">
+              <div className="w-full h-1 sm:h-1.5 bg-white/15 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full"
                   style={{ width: `${progressPct}%`, background: ambient.accentGradient }}
                 />
               </div>
               <div
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow ring-2 ring-emerald-400 transition-transform group-hover:scale-110"
+                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white shadow ring-2 ring-emerald-400 transition-transform group-hover:scale-110"
                 style={{ left: `calc(4px + (100% - 8px) * ${progressPct / 100})` }}
               />
               <input
@@ -779,18 +781,18 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
               />
             </div>
-            <span className="font-mono-tabular text-[11px] font-medium text-slate-300 min-w-[38px] sm:min-w-[42px] whitespace-nowrap shrink-0">
+            <span className="font-mono-tabular text-[10px] sm:text-[11px] font-medium text-slate-400 min-w-[34px] sm:min-w-[42px] whitespace-nowrap shrink-0">
               {formatSeconds(effectiveDuration)}
             </span>
           </div>
 
           {/* Row 2: Info + Controls + Sound Slider + Actions */}
-          <div className="h-[54px] sm:h-[58px] px-3 sm:px-4 lg:px-6 pb-1 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden pr-1">
+          <div className="h-[52px] sm:h-[58px] px-3 sm:px-4 lg:px-6 pb-1 flex items-center justify-between gap-2.5 sm:gap-3 lg:gap-4">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setIsExpanded(true)}
-                className="relative w-10 h-10 lg:w-11 lg:h-11 rounded-lg overflow-hidden bg-[#181B26] border border-emerald-500/25 shrink-0 flex items-center justify-center text-emerald-400"
+                className="relative w-10 h-10 lg:w-11 lg:h-11 rounded-lg overflow-hidden bg-[#171B26] ring-1 ring-emerald-500/30 shrink-0 flex items-center justify-center text-emerald-400"
                 aria-label="Expand offline player"
               >
                 {currentTrack.artworkDataUrl ? (
@@ -802,17 +804,27 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                 ) : (
                   <Disc3 className={`w-5 h-5 ${isPlaying ? 'animate-[spin_8s_linear_infinite]' : ''}`} />
                 )}
+                <div className="absolute inset-x-0 bottom-0 flex justify-center pb-0.5 pointer-events-none">
+                  <AudioBeats
+                    isPlaying={isPlaying}
+                    isBuffering={isBuffering}
+                    variant="mini"
+                    accentGradient="linear-gradient(to top, #10B981, #38BDF8)"
+                    accentColor="#34D399"
+                    barCount={4}
+                  />
+                </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsExpanded(true)}
-                className="min-w-[72px] flex-1 text-left overflow-hidden"
+                className="min-w-0 flex-1 text-left overflow-hidden"
               >
-                <p className="text-xs sm:text-[13px] lg:text-sm font-semibold text-white truncate leading-snug">
+                <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-semibold text-white truncate leading-snug">
                   {currentTrack.title}
                 </p>
-                <p className="text-[11px] sm:text-xs text-slate-300 truncate flex items-center gap-1.5">
+                <p className="text-[11px] sm:text-xs text-slate-300/90 truncate flex items-center gap-1.5">
                   <span className="text-emerald-400 font-semibold shrink-0">Offline</span>
                   <span aria-hidden="true" className="text-slate-500">·</span>
                   <span className="truncate">{currentTrack.artist}</span>
@@ -830,8 +842,8 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
               </button>
             </div>
 
-            {/* Center Transport */}
-            <div className="flex items-center gap-0.5 sm:gap-1 lg:gap-1.5 shrink-0">
+            {/* Center Transport (Sleek Play + Next on mobile, full transport on sm+) */}
+            <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleShuffle}
@@ -847,19 +859,19 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                 type="button"
                 onClick={prevTrack}
                 aria-label="Previous"
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/5 shrink-0"
+                className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/5 shrink-0"
               >
-                <SkipBack className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
+                <SkipBack className="w-[18px] h-[18px] fill-current" />
               </button>
 
               <button
                 type="button"
                 onClick={togglePlay}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="w-9 h-9 sm:w-10 sm:h-10 mx-0.5 rounded-full bg-white text-[#090A0F] hover:scale-105 active:scale-95 flex items-center justify-center shadow-md transition-transform shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-[#07080D] hover:scale-105 active:scale-95 flex items-center justify-center shadow-[0_4px_14px_rgba(255,255,255,0.18)] transition-transform shrink-0"
               >
                 {isBuffering ? (
-                  <span className="w-4 h-4 border-2 border-[#090A0F]/30 border-t-[#090A0F] rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-[#07080D]/30 border-t-[#07080D] rounded-full animate-spin" />
                 ) : isPlaying ? (
                   <Pause className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
                 ) : (
@@ -871,9 +883,9 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                 type="button"
                 onClick={nextTrack}
                 aria-label="Next"
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/5 shrink-0"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/[0.06] active:scale-95 transition-all shrink-0"
               >
-                <SkipForward className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
+                <SkipForward className="w-[18px] h-[18px] fill-current" />
               </button>
 
               <button
@@ -890,8 +902,8 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
               </button>
             </div>
 
-            {/* Right Sound Slider + Queue + Expand */}
-            <div className="flex items-center justify-end gap-0.5 sm:gap-1 shrink-0">
+            {/* Right Sound Slider + Queue + Expand (Tablet & Desktop; tap title on phone) */}
+            <div className="hidden sm:flex items-center justify-end gap-1 shrink-0">
               <div className="flex items-center gap-1 sm:px-0.5">
                 <button
                   type="button"
@@ -905,7 +917,7 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                     <Volume2 className="w-4 h-4 text-emerald-400" />
                   )}
                 </button>
-                <div className="hidden sm:flex relative w-14 md:w-20 lg:w-24 xl:w-28 h-5 items-center group px-1">
+                <div className="flex relative w-14 md:w-20 lg:w-24 xl:w-28 h-5 items-center group px-1">
                   <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-[#38BDF8]"
@@ -935,7 +947,7 @@ export function OfflinePersistentPlayer({ onAddToOfflinePlaylist }: OfflinePersi
                 type="button"
                 onClick={() => onAddToOfflinePlaylist(currentTrack)}
                 aria-label="Add playing downloaded song to offline playlist"
-                className="hidden sm:flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-white/5 transition-colors shrink-0"
+                className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-white/5 transition-colors shrink-0"
               >
                 <PlusSquare className="w-4 h-4" />
               </button>

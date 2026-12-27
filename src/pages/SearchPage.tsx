@@ -175,8 +175,10 @@ export function SearchPage({
   return (
     <div className="space-y-8 pb-8">
       <div className="space-y-2">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Search Music &amp; Videos</h1>
-        <p className="text-sm text-slate-400">
+        <h1 className="font-festival text-2xl sm:text-3xl font-extrabold tracking-tight text-gradient-aurora">
+          Search Music &amp; Videos
+        </h1>
+        <p className="text-sm text-slate-300">
           Search by song title, artist, album, or keywords directly on YouTube.
         </p>
       </div>
@@ -196,7 +198,7 @@ export function SearchPage({
                 setShowSuggestions(true);
               }}
               placeholder="Search songs, artists, albums, or music videos..."
-              className="w-full h-13 pl-12 pr-11 rounded-2xl bg-[#11131A] border border-white/12 text-sm sm:text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#4F6BFF] transition-colors"
+              className="w-full h-13 pl-12 pr-11 rounded-2xl bg-[#160B2B] border border-[#00F5FF]/40 text-sm sm:text-base text-white placeholder:text-slate-400 focus:outline-none focus:border-[#FF2E97] focus:ring-2 focus:ring-[#FF2E97]/30 transition-all"
             />
             {query && (
               <button
@@ -210,7 +212,7 @@ export function SearchPage({
                   inputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/5"
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -220,7 +222,7 @@ export function SearchPage({
           <button
             type="submit"
             disabled={!query.trim() || loading}
-            className="h-13 px-5 sm:px-6 rounded-2xl bg-[#4F6BFF] hover:bg-[#415CE6] disabled:opacity-45 text-white text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
+            className="h-13 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-[#FF2E97] via-[#A855F7] to-[#00F5FF] hover:brightness-110 disabled:opacity-45 text-white text-sm font-extrabold whitespace-nowrap shrink-0 shadow-[0_0_20px_-4px_rgba(255,46,151,0.8)] transition-all active:scale-95"
           >
             Search
           </button>
@@ -246,12 +248,14 @@ export function SearchPage({
 
       {/* Songs vs Videos Tabs */}
       <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-3">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#11131A] border border-white/[0.07]">
+        <div className="flex items-center gap-1 p-1 rounded-full bg-[#160B2B] border border-[#C084FC]/35">
           <button
             type="button"
             onClick={() => handleTabSwitch('songs')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
-              activeTab === 'songs' ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
+            className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-all ${
+              activeTab === 'songs'
+                ? 'bg-gradient-to-r from-[#FF2E97] to-[#FFBE0B] text-white shadow-[0_0_14px_-2px_rgba(255,46,151,0.8)]'
+                : 'text-slate-300 hover:text-white'
             }`}
           >
             <Disc3 className="w-3.5 h-3.5" />
@@ -260,8 +264,10 @@ export function SearchPage({
           <button
             type="button"
             onClick={() => handleTabSwitch('videos')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
-              activeTab === 'videos' ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
+            className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-all ${
+              activeTab === 'videos'
+                ? 'bg-gradient-to-r from-[#00F5FF] to-[#A855F7] text-[#051018] shadow-[0_0_14px_-2px_rgba(0,245,255,0.8)]'
+                : 'text-slate-300 hover:text-white'
             }`}
           >
             <Tv className="w-3.5 h-3.5" />

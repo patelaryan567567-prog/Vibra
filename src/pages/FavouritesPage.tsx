@@ -51,8 +51,10 @@ export function FavouritesPage({ onAddToPlaylist, onNavigate }: FavouritesPagePr
     <div className="space-y-8 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Favourites</h1>
-          <p className="text-sm text-slate-400 mt-1 font-mono-tabular">
+          <h1 className="font-festival text-2xl sm:text-3xl font-extrabold tracking-tight text-gradient-fire">
+            Favourites
+          </h1>
+          <p className="text-sm text-[#FF9E64] mt-1 font-mono-tabular">
             {favourites.length} saved {favourites.length === 1 ? 'track' : 'tracks'}
           </p>
         </div>
@@ -62,7 +64,7 @@ export function FavouritesPage({ onAddToPlaylist, onNavigate }: FavouritesPagePr
             <button
               type="button"
               onClick={() => playTrack(filtered[0], filtered)}
-              className="h-10 px-4 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+              className="h-10 px-4 rounded-full bg-gradient-to-r from-[#FF2E97] via-[#FF5400] to-[#FFBE0B] hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center gap-2 whitespace-nowrap shadow-[0_0_20px_-4px_rgba(255,46,151,0.75)] transition-all active:scale-95"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>Play All</span>
@@ -70,7 +72,7 @@ export function FavouritesPage({ onAddToPlaylist, onNavigate }: FavouritesPagePr
             <button
               type="button"
               onClick={handleShuffle}
-              className="h-10 px-4 rounded-xl bg-[#11131A] hover:bg-[#181B26] border border-white/10 text-white text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+              className="h-10 px-4 rounded-full bg-[#190C32] hover:bg-[#24124A] border border-[#C084FC]/50 text-white text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
             >
               <Shuffle className="w-4 h-4" />
               <span>Shuffle</span>
