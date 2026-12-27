@@ -19,7 +19,7 @@ export function DownloadProgressTray() {
   return (
     <aside
       aria-label="Active song downloads"
-      className="fixed right-3 sm:right-5 bottom-[136px] md:bottom-24 z-40 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl bg-[#11141F]/95 border border-emerald-500/35 p-3.5 shadow-2xl backdrop-blur-xl space-y-2.5"
+      className="fixed right-3 sm:right-5 bottom-[calc(142px+env(safe-area-inset-bottom,0px))] md:bottom-24 z-40 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl bg-[#11141F]/98 md:bg-[#11141F]/95 border border-emerald-500/35 p-3.5 shadow-2xl md:backdrop-blur-xl space-y-2.5"
     >
       {batchDownloadState && (
         <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-2.5 space-y-1.5">

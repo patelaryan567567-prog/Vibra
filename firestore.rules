@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSliceId(sliceId) {
+      return sliceId in ['favourites', 'recentlyPlayed', 'searchHistory', 'stats', 'trackPositions'];
+    }
+
+    function isValidLibrarySlice(data, userId, sliceId) {
+      return data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.sliceId is string && data.sliceId == sliceId && isValidSliceId(data.sliceId) &&
+        data.payload is map && data.payload.keys().size() <= 20 &&
+        data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPlaylist(data, userId, playlistId) {
+      return data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.id is string && data.id == playlistId && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 500 &&
+        (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 60000)) &&
+        data.tracks is list && data.tracks.size() <= 500 &&
+        (data.tracks.size() == 0 || data.tracks[0] is map) &&
+        data.createdAtClient is number && data.createdAtClient >= 0 &&
+        data.updatedAtClient is number && data.updatedAtClient >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Private User Profile (contains PII email; strictly owner-only read/write)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Library sync slices (favourites, recentlyPlayed, searchHistory, stats, trackPositions)
+      match /library/{sliceId} {
+        allow get: if isValidId(userId) && isValidSliceId(sliceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidSliceId(sliceId) &&
+          incoming().keys().hasAll(['uid', 'sliceId', 'payload', 'itemCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['uid', 'sliceId', 'payload', 'itemCount', 'createdAt', 'updatedAt']) &&
+          isValidLibrarySlice(incoming(), userId, sliceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidSliceId(sliceId) &&
+          isValidLibrarySlice(incoming(), userId, sliceId) &&
+          incoming().uid == existing().uid &&
+          incoming().sliceId == existing().sliceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'itemCount', 'updatedAt']) &&
+          hasParentUser(userId);
+
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidSliceId(sliceId) &&
+          hasParentUser(userId);
+      }
+
+      // User playlists
+      match /playlists/{playlistId} {
+        allow get: if isValidId(userId) && isValidId(playlistId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(playlistId) &&
+          incoming().keys().hasAll(['uid', 'id', 'name', 'description', 'tracks', 'createdAtClient', 'updatedAtClient', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['uid', 'id', 'name', 'description', 'coverUrl', 'tracks', 'createdAtClient', 'updatedAtClient', 'createdAt', 'updatedAt']) &&
+          isValidUserPlaylist(incoming(), userId, playlistId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(playlistId) &&
+          isValidUserPlaylist(incoming(), userId, playlistId) &&
+          incoming().uid == existing().uid &&
+          incoming().id == existing().id &&
+          incoming().createdAtClient == existing().createdAtClient &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'coverUrl', 'tracks', 'updatedAtClient', 'updatedAt']) &&
+          hasParentUser(userId);
+
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(playlistId) &&
+          hasParentUser(userId);
+      }
+    }
+  }
+}

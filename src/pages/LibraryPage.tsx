@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  ArrowLeft,
   BarChart3,
   Check,
   Clock,
@@ -11,6 +12,7 @@ import {
   FolderOpen,
   Globe,
   HardDrive,
+  ImagePlus,
   Link2,
   ListMusic,
   ListPlus,
@@ -29,9 +31,12 @@ import {
   Upload,
   User,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { BackupRestoreModal } from '../components/BackupRestoreModal';
+import { PlaylistCoverPicker } from '../components/PlaylistCoverPicker';
 import { TrackRow } from '../components/TrackCard';
+import { resolvePlaylistCover } from '../constants/playlistCovers';
 import { useArtistNavigation } from '../context/ArtistNavigationContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useLibrary } from '../context/LibraryContext';
@@ -59,6 +64,8 @@ interface LibraryPageProps {
   onNavigate: (tab: NavTab) => void;
   requestedSection?: LibrarySectionTab | null;
   onConsumeRequestedSection?: () => void;
+  requestedPlaylistId?: string | null;
+  onConsumeRequestedPlaylistId?: () => void;
 }
 
 function formatTotalListeningTime(totalSeconds: number): string {
@@ -76,6 +83,8 @@ export function LibraryPage({
   onNavigate,
   requestedSection,
   onConsumeRequestedSection,
+  requestedPlaylistId,
+  onConsumeRequestedPlaylistId,
 }: LibraryPageProps) {
   const confirm = useConfirm();
   const {
@@ -86,6 +95,7 @@ export function LibraryPage({
     trackPositions,
     createPlaylist,
     renamePlaylist,
+    updatePlaylistCover,
     deletePlaylist,
     removeTrackFromPlaylist,
     clearRecentlyPlayed,
@@ -161,7 +171,9 @@ export function LibraryPage({
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [newPlaylistDesc, setNewPlaylistDesc] = useState('');
+  const [newPlaylistCover, setNewPlaylistCover] = useState('preset:velvet');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCoverEditor, setShowCoverEditor] = useState(false);
 
   const [editingPlaylistId, setEditingPlaylistId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -170,9 +182,32 @@ export function LibraryPage({
   useEffect(() => {
     if (requestedSection) {
       setSectionTab(requestedSection);
+      if (requestedSection === 'playlists' && !requestedPlaylistId) {
+        setSelectedPlaylistId(null);
+      }
       onConsumeRequestedSection?.();
     }
-  }, [requestedSection, onConsumeRequestedSection]);
+  }, [requestedSection, requestedPlaylistId, onConsumeRequestedSection]);
+
+  useEffect(() => {
+    if (requestedPlaylistId) {
+      setSectionTab('playlists');
+      setSelectedPlaylistId(requestedPlaylistId);
+      setShowCreateForm(false);
+      setShowCoverEditor(false);
+      onConsumeRequestedPlaylistId?.();
+    }
+  }, [requestedPlaylistId, onConsumeRequestedPlaylistId]);
+
+  useEffect(() => {
+    setShowCoverEditor(false);
+  }, [selectedPlaylistId]);
+
+  useEffect(() => {
+    if (selectedPlaylistId && !playlists.some((p) => p.id === selectedPlaylistId)) {
+      setSelectedPlaylistId(null);
+    }
+  }, [playlists, selectedPlaylistId]);
 
   const selectedPlaylist: Playlist | undefined = playlists.find((p) => p.id === selectedPlaylistId);
   const selectedOfflinePlaylist: OfflinePlaylist | undefined =
@@ -220,9 +255,10 @@ export function LibraryPage({
   const handleCreatePlaylist = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPlaylistName.trim()) return;
-    const pl = createPlaylist(newPlaylistName, newPlaylistDesc);
+    const pl = createPlaylist(newPlaylistName, newPlaylistDesc, undefined, newPlaylistCover);
     setNewPlaylistName('');
     setNewPlaylistDesc('');
+    setNewPlaylistCover('preset:velvet');
     setShowCreateForm(false);
     setSelectedPlaylistId(pl.id);
   };
@@ -363,7 +399,7 @@ export function LibraryPage({
                 setSectionTab('playlists');
                 setShowCreateForm((v) => !v);
               }}
-              className="h-10 px-4 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+              className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#7C5CE0] to-[#A78BFA] hover:brightness-110 shadow-[0_0_22px_-8px_rgba(157,122,255,0.75)] text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>New Playlist</span>
@@ -425,9 +461,14 @@ export function LibraryPage({
         </button>
         <button
           type="button"
-          onClick={() => setSectionTab('playlists')}
+          onClick={() => {
+            setSectionTab('playlists');
+            setSelectedPlaylistId(null);
+          }}
           className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-            sectionTab === 'playlists' ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
+            sectionTab === 'playlists'
+              ? 'bg-gradient-to-r from-[#7C5CE0] to-[#A78BFA] text-white shadow-[0_0_18px_-6px_rgba(157,122,255,0.75)]'
+              : 'text-slate-400 hover:text-white'
           }`}
         >
           Playlists ({playlists.length})
@@ -436,7 +477,9 @@ export function LibraryPage({
           type="button"
           onClick={() => setSectionTab('recent')}
           className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-            sectionTab === 'recent' ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
+            sectionTab === 'recent'
+              ? 'bg-gradient-to-r from-[#7C5CE0] to-[#A78BFA] text-white shadow-[0_0_18px_-6px_rgba(157,122,255,0.75)]'
+              : 'text-slate-400 hover:text-white'
           }`}
         >
           Recently Played ({recentlyPlayed.length})
@@ -445,7 +488,9 @@ export function LibraryPage({
           type="button"
           onClick={() => setSectionTab('stats')}
           className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-            sectionTab === 'stats' ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
+            sectionTab === 'stats'
+              ? 'bg-gradient-to-r from-[#7C5CE0] to-[#A78BFA] text-white shadow-[0_0_18px_-6px_rgba(157,122,255,0.75)]'
+              : 'text-slate-400 hover:text-white'
           }`}
         >
           Listening Stats
@@ -454,7 +499,9 @@ export function LibraryPage({
           type="button"
           onClick={() => setSectionTab('history')}
           className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-            sectionTab === 'history' ? 'bg-[#4F6BFF] text-white' : 'text-slate-400 hover:text-white'
+            sectionTab === 'history'
+              ? 'bg-gradient-to-r from-[#7C5CE0] to-[#A78BFA] text-white shadow-[0_0_18px_-6px_rgba(157,122,255,0.75)]'
+              : 'text-slate-400 hover:text-white'
           }`}
         >
           Searches ({searchHistory.length})
@@ -478,30 +525,30 @@ export function LibraryPage({
                 void importAudioFiles(e.dataTransfer.files, 'device-file');
               }
             }}
-            className={`rounded-2xl border p-5 sm:p-6 transition-colors ${
+            className={`rounded-2xl border p-3.5 sm:p-6 transition-colors ${
               isDraggingFiles
                 ? 'bg-emerald-500/15 border-emerald-400'
                 : 'bg-gradient-to-br from-[#111921] via-[#11131A] to-[#131522] border-white/[0.09]'
             }`}
           >
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-                    <ShieldCheck className="w-4 h-4 shrink-0" />
+            <div className="flex flex-row items-center justify-between gap-2.5 sm:gap-4">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-300">
+                    <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                     <span>
                       {storageGranted || offlineTracks.length > 0
                         ? grantedFolderName
                           ? `Folder linked: ${grantedFolderName}`
-                          : 'Offline Storage Ready'
-                        : 'Allow Storage Access'}
+                          : 'Offline Ready'
+                        : 'Offline Storage'}
                     </span>
                   </span>
                   {!isOnline && (
                     <>
                       <span aria-hidden="true" className="text-slate-500">·</span>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
-                        <WifiOff className="w-3.5 h-3.5" />
+                      <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-amber-300">
+                        <WifiOff className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         <span>Offline Mode</span>
                       </span>
                     </>
@@ -509,48 +556,53 @@ export function LibraryPage({
                   {offlineTracks.length > 0 && (
                     <>
                       <span aria-hidden="true" className="text-slate-500">·</span>
-                      <span className="font-mono-tabular text-xs text-slate-300">
+                      <span className="font-mono-tabular text-[11px] sm:text-xs text-slate-300">
                         {offlineTracks.length} {offlineTracks.length === 1 ? 'song' : 'songs'} · {formatBytes(totalOfflineBytes)}
                       </span>
                     </>
                   )}
                 </div>
 
-                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                <h2 className="text-base sm:text-xl font-bold text-white tracking-tight leading-snug">
                   {offlineTracks.length === 0
-                    ? 'Import Your Downloaded Songs for Offline Playback'
-                    : 'My Music — Downloaded Songs & Offline Player'}
+                    ? 'Import Offline Songs'
+                    : 'My Music'}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                  Grant access to your device Downloads or Music folder, or pick MP3/M4A/WAV/FLAC files. Everything is stored locally on this device so you can play songs and offline playlists anytime without internet.
+
+                <p className="text-[11px] sm:text-xs text-slate-400 leading-snug">
+                  {offlineTracks.length === 0
+                    ? 'Save MP3, M4A & WAV locally for offline listening anytime.'
+                    : 'Your local & downloaded tracks, ready to play offline.'}
                 </p>
 
                 {isScanning && scanStatusText && (
-                  <div className="pt-1 flex items-center gap-2 text-xs font-medium text-emerald-300">
+                  <div className="pt-0.5 flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-emerald-300">
                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     <span className="truncate">{scanStatusText}</span>
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => void handleAllowStorageAndScan()}
                   disabled={isScanning}
-                  className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+                  className="h-8 px-2.5 sm:h-10 sm:px-4 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
                 >
-                  <FolderOpen className="w-4 h-4" />
-                  <span>Scan Music Folder</span>
+                  <FolderOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span className="sm:hidden">Scan Folder</span>
+                  <span className="hidden sm:inline">Scan Music Folder</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isScanning}
-                  className="h-10 px-4 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+                  className="h-8 px-2.5 sm:h-10 sm:px-4 rounded-lg sm:rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
                 >
-                  <Upload className="w-4 h-4 text-emerald-400" />
-                  <span>Pick Song Files</span>
+                  <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+                  <span className="sm:hidden">Pick Files</span>
+                  <span className="hidden sm:inline">Pick Song Files</span>
                 </button>
                 <button
                   type="button"
@@ -566,7 +618,7 @@ export function LibraryPage({
                     type="button"
                     onClick={() => void rescanSavedFolder()}
                     disabled={isScanning}
-                    className="h-10 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                    className="h-8 px-2.5 sm:h-10 sm:px-3.5 rounded-lg sm:rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
                     <span>Rescan</span>
@@ -578,36 +630,43 @@ export function LibraryPage({
 
           {/* My Music Sub-Tabs (Downloaded Songs | Offline Playlists | Download Sources) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#11131A] border border-white/[0.07] w-fit max-w-full overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#11131A] border border-white/[0.07] w-full sm:w-fit max-w-full">
               <button
                 type="button"
                 onClick={() => setMyMusicView('songs')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  myMusicView === 'songs' ? 'bg-[#181B26] text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                className={`flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap inline-flex items-center justify-center transition-colors ${
+                  myMusicView === 'songs'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Downloaded Songs ({offlineTracks.length})
+                <span className="sm:hidden">Songs ({offlineTracks.length})</span>
+                <span className="hidden sm:inline">Downloaded Songs ({offlineTracks.length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMyMusicView('playlists')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  myMusicView === 'playlists' ? 'bg-[#181B26] text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                className={`flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap inline-flex items-center justify-center transition-colors ${
+                  myMusicView === 'playlists'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Offline Playlists ({offlinePlaylists.length})
+                <span className="sm:hidden">Playlists ({offlinePlaylists.length})</span>
+                <span className="hidden sm:inline">Offline Playlists ({offlinePlaylists.length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMyMusicView('sources')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors ${
+                className={`flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                   myMusicView === 'sources'
                     ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-emerald-300 hover:text-white'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <Globe className="w-3.5 h-3.5" />
-                <span>Download Sources</span>
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Sources</span>
+                <span className="hidden sm:inline">Download Sources</span>
               </button>
             </div>
 
@@ -968,10 +1027,7 @@ export function LibraryPage({
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto">
                 <HardDrive className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-semibold text-white">No downloaded songs in My Music yet</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Click the Download button on any song across VIBRA, search JioSaavn / Audius / SoundCloud / Internet Archive, or import files from your device storage.
-              </p>
+              <h3 className="text-base font-semibold text-white">No downloaded songs yet</h3>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
                   type="button"
@@ -999,10 +1055,7 @@ export function LibraryPage({
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto">
                 <FolderHeart className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-semibold text-white">Download songs first for Offline Playlists</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Download songs from VIBRA, use Download Sources, or import files from your device to group them into offline playlists.
-              </p>
+              <h3 className="text-base font-semibold text-white">No offline playlists yet</h3>
               <button
                 type="button"
                 onClick={() => setMyMusicView('sources')}
@@ -1635,35 +1688,54 @@ export function LibraryPage({
       {showCreateForm && sectionTab === 'playlists' && (
         <form
           onSubmit={handleCreatePlaylist}
-          className="rounded-2xl bg-[#11131A] border border-white/10 p-5 space-y-3 max-w-lg"
+          className="rounded-2xl bg-[#0F0B19] border border-[#A78BFA]/20 p-5 space-y-4 max-w-2xl shadow-[0_18px_40px_-24px_rgba(157,122,255,0.45)]"
         >
-          <h3 className="text-sm font-semibold text-white">Create a Custom Playlist</h3>
-          <input
-            type="text"
-            value={newPlaylistName}
-            onChange={(e) => setNewPlaylistName(e.target.value)}
-            placeholder="Playlist name"
-            className="w-full h-11 px-3.5 rounded-xl bg-[#090A0F] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#4F6BFF]"
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-white">Create a Custom Playlist</h3>
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(false)}
+              aria-label="Close create playlist form"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#9E93BA] hover:text-white hover:bg-white/[0.06] transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={newPlaylistName}
+              onChange={(e) => setNewPlaylistName(e.target.value)}
+              placeholder="Playlist name (e.g. Late Night Drives)"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#080510] border border-white/[0.09] text-sm text-white placeholder:text-[#6E6488] focus:outline-none focus:border-[#A78BFA]/60"
+            />
+            <input
+              type="text"
+              value={newPlaylistDesc}
+              onChange={(e) => setNewPlaylistDesc(e.target.value)}
+              placeholder="Description (optional)"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#080510] border border-white/[0.09] text-sm text-white placeholder:text-[#6E6488] focus:outline-none focus:border-[#A78BFA]/60"
+            />
+          </div>
+
+          <PlaylistCoverPicker
+            value={newPlaylistCover}
+            onChange={setNewPlaylistCover}
           />
-          <input
-            type="text"
-            value={newPlaylistDesc}
-            onChange={(e) => setNewPlaylistDesc(e.target.value)}
-            placeholder="Description (optional)"
-            className="w-full h-11 px-3.5 rounded-xl bg-[#090A0F] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#4F6BFF]"
-          />
+
           <div className="flex items-center gap-2 pt-1">
             <button
               type="submit"
               disabled={!newPlaylistName.trim()}
-              className="h-10 px-4 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] disabled:opacity-45 text-xs font-semibold text-white"
+              className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#7C5CE0] to-[#A78BFA] hover:brightness-110 disabled:opacity-45 text-xs font-semibold text-white shadow-[0_0_20px_-6px_rgba(157,122,255,0.75)] transition-all"
             >
               Create Playlist
             </button>
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="h-10 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-xs font-medium text-slate-300"
+              className="h-10 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-xs font-medium text-[#C6BDDD] transition-colors"
             >
               Cancel
             </button>
@@ -1675,29 +1747,239 @@ export function LibraryPage({
       {sectionTab === 'playlists' && (
         <div className="space-y-6">
           {playlists.length === 0 ? (
-            <div className="rounded-2xl bg-[#11131A] border border-white/[0.07] p-10 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#4F6BFF]/15 text-[#7A90FF] flex items-center justify-center mx-auto">
-                <ListMusic className="w-6 h-6" />
+            <div className="rounded-2xl bg-[#0F0B19] border border-white/[0.07] p-10 text-center space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#9D7AFF]/14 border border-[#A78BFA]/25 text-[#C4B5FD] flex items-center justify-center mx-auto">
+                <ListMusic className="w-7 h-7" />
               </div>
-              <h3 className="text-base font-semibold text-white">No custom playlists yet</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Create a playlist above or click the add-to-playlist icon on any song card.
-              </p>
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold text-white">No playlists yet</h3>
+                <p className="text-xs text-[#9E93BA] max-w-sm mx-auto">
+                  Pick a cover artwork and build your first collection.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(true)}
+                className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#7C5CE0] to-[#A78BFA] hover:brightness-110 text-xs font-semibold text-white inline-flex items-center gap-1.5 shadow-[0_0_22px_-8px_rgba(157,122,255,0.8)]"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Playlist</span>
+              </button>
             </div>
+          ) : selectedPlaylist ? (
+            /* Selected Playlist Full-Width Detail View */
+            (() => {
+              const selectedCover = resolvePlaylistCover(selectedPlaylist);
+              return (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPlaylistId(null);
+                      setShowCoverEditor(false);
+                    }}
+                    className="h-9 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-medium text-[#D8D0EB] hover:text-white inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>All Playlists</span>
+                  </button>
+
+                  <div className="rounded-2xl bg-[#0F0B19] border border-white/[0.08] overflow-hidden shadow-[0_20px_50px_-30px_rgba(0,0,0,0.9)]">
+                    {/* Playlist Hero Banner with Cover Artwork */}
+                    <div className="relative p-5 sm:p-6 border-b border-white/[0.06] bg-gradient-to-br from-[#1C1233] via-[#120C21] to-[#0D0916]">
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5">
+                        <button
+                          type="button"
+                          onClick={() => setShowCoverEditor((v) => !v)}
+                          title="Click to change playlist cover"
+                          className="group relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden shrink-0 bg-[#1B132E] border border-[#A78BFA]/30 shadow-[0_14px_34px_-12px_rgba(157,122,255,0.65)] flex items-center justify-center text-[#C4B5FD]"
+                        >
+                          {selectedCover ? (
+                            <img
+                              src={selectedCover}
+                              alt={selectedPlaylist.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <ListMusic className="w-10 h-10" />
+                          )}
+                          <span className="absolute inset-0 bg-[#07050C]/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-white">
+                            <ImagePlus className="w-5 h-5" />
+                            <span className="text-[10px] font-semibold tracking-wide">Edit Cover</span>
+                          </span>
+                        </button>
+
+                        <div className="min-w-0 flex-1 space-y-2.5">
+                          <div className="space-y-1">
+                            <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#C4B5FD]">
+                              Playlist · {selectedPlaylist.tracks.length}{' '}
+                              {selectedPlaylist.tracks.length === 1 ? 'song' : 'songs'}
+                            </p>
+                            <h3 className="font-editorial text-2xl sm:text-3xl font-bold text-white tracking-tight truncate">
+                              {selectedPlaylist.name}
+                            </h3>
+                            {selectedPlaylist.description && (
+                              <p className="text-xs text-[#B5AACD] line-clamp-2">
+                                {selectedPlaylist.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            {selectedPlaylist.tracks.length > 0 && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => playTrack(selectedPlaylist.tracks[0], selectedPlaylist.tracks)}
+                                  className="h-9 px-4 rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#B794F4] hover:brightness-110 shadow-[0_0_20px_-6px_rgba(157,122,255,0.85)] text-xs font-semibold text-white inline-flex items-center gap-1.5"
+                                >
+                                  <Play className="w-3.5 h-3.5 fill-current" />
+                                  <span>Play All</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleShufflePlay(selectedPlaylist.tracks)}
+                                  className="h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-medium text-white inline-flex items-center gap-1.5"
+                                >
+                                  <Shuffle className="w-3.5 h-3.5" />
+                                  <span>Shuffle</span>
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setShowCoverEditor((v) => !v)}
+                              className={`h-9 px-3.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                                showCoverEditor
+                                  ? 'bg-[#9D7AFF]/22 border-[#C4B5FD]/50 text-white'
+                                  : 'bg-white/[0.04] hover:bg-white/[0.1] border-white/[0.09] text-[#D8D0EB]'
+                              }`}
+                            >
+                              <ImagePlus className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                              <span>{showCoverEditor ? 'Done' : 'Change Cover'}</span>
+                            </button>
+                            {selectedPlaylist.tracks.some((t) => !t.isOffline) && (
+                              <button
+                                type="button"
+                                disabled={isBatchDownloading}
+                                onClick={() =>
+                                  void batchDownloadTracks(
+                                    selectedPlaylist.tracks.filter((t) => !t.isOffline),
+                                    selectedPlaylist.name,
+                                    false
+                                  )
+                                }
+                                className="h-9 px-3.5 rounded-full bg-emerald-600/90 hover:bg-emerald-500 disabled:opacity-60 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                              >
+                                {isBatchDownloading &&
+                                batchDownloadState?.label === selectedPlaylist.name ? (
+                                  <>
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span className="font-mono-tabular">
+                                      {batchDownloadState.completed}/{batchDownloadState.total}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>Save Offline</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Expandable Cover Selector */}
+                      {showCoverEditor && (
+                        <div className="mt-5 pt-4 border-t border-white/[0.08]">
+                          <PlaylistCoverPicker
+                            value={selectedPlaylist.coverUrl || ''}
+                            onChange={(nextCover) =>
+                              updatePlaylistCover(selectedPlaylist.id, nextCover)
+                            }
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3.5 sm:p-5">
+                      {selectedPlaylist.tracks.length === 0 ? (
+                        <div className="py-10 text-center space-y-3">
+                          <p className="text-sm text-[#9E93BA]">This playlist has no songs yet.</p>
+                          <button
+                            type="button"
+                            onClick={() => onNavigate('search')}
+                            className="h-9 px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.13] text-xs font-medium text-white inline-flex items-center gap-1.5"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                            <span>Find Songs to Add</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {selectedPlaylist.tracks.map((track, idx) => (
+                            <TrackRow
+                              key={track.id}
+                              track={track}
+                              index={idx}
+                              queueContext={selectedPlaylist.tracks}
+                              onAddToPlaylist={onAddToPlaylist}
+                              rightAction={
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (
+                                      await confirm({
+                                        title: 'Remove Track?',
+                                        message: `Remove "${track.title}" from "${selectedPlaylist.name}"?`,
+                                        confirmText: 'Remove',
+                                      })
+                                    ) {
+                                      removeTrackFromPlaylist(selectedPlaylist.id, track.id);
+                                    }
+                                  }}
+                                  aria-label={`Remove ${track.title} from playlist`}
+                                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#8E84A8] hover:text-rose-400 hover:bg-white/[0.06]"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6">
-              {/* Playlist List */}
-              <div className="md:col-span-5 lg:col-span-4 space-y-2.5">
+            /* Playlists Overview — Only show playlists and their song counts */
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#8E84A8]">
+                  Your Playlists · {playlists.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm((v) => !v)}
+                  className="text-[11.5px] font-medium text-[#C4B5FD] hover:text-white inline-flex items-center gap-1 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                 {playlists.map((pl) => {
-                  const active = selectedPlaylist?.id === pl.id;
+                  const coverSrc = resolvePlaylistCover(pl);
                   return (
                     <div
                       key={pl.id}
-                      className={`rounded-xl border p-3.5 transition-colors ${
-                        active
-                          ? 'bg-[#4F6BFF]/10 border-[#4F6BFF]/40'
-                          : 'bg-[#11131A] border-white/[0.07] hover:border-white/15'
-                      }`}
+                      className="group rounded-2xl border border-white/[0.07] hover:border-[#A78BFA]/40 bg-[#0F0B19] hover:bg-gradient-to-r hover:from-[#9D7AFF]/12 hover:to-[#140F24] p-3 transition-all"
                     >
                       {editingPlaylistId === pl.id ? (
                         <form
@@ -1706,45 +1988,46 @@ export function LibraryPage({
                             renamePlaylist(pl.id, editName);
                             setEditingPlaylistId(null);
                           }}
-                          className="flex items-center gap-2"
+                          className="flex items-center gap-2 p-1"
                         >
                           <input
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
                             autoFocus
-                            className="flex-1 h-9 px-2.5 rounded-lg bg-[#090A0F] border border-white/15 text-xs text-white"
+                            className="flex-1 h-9 px-2.5 rounded-lg bg-[#080510] border border-[#A78BFA]/40 text-xs text-white focus:outline-none"
                           />
                           <button
                             type="submit"
-                            className="h-9 px-3 rounded-lg bg-[#4F6BFF] text-xs font-medium text-white"
+                            className="h-9 px-3 rounded-lg bg-[#8B5CF6] hover:bg-[#9D7AFF] text-xs font-medium text-white"
                           >
                             Save
                           </button>
                         </form>
                       ) : (
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2.5">
                           <button
                             type="button"
                             onClick={() => setSelectedPlaylistId(pl.id)}
-                            className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                            className="flex items-center gap-3.5 min-w-0 flex-1 text-left"
                           >
-                            <div className="w-11 h-11 rounded-lg bg-[#181B26] overflow-hidden shrink-0 flex items-center justify-center text-[#7A90FF]">
-                              {pl.tracks[0]?.thumbnail ? (
+                            <div className="relative w-14 h-14 rounded-xl bg-[#19132B] border border-white/[0.08] overflow-hidden shrink-0 flex items-center justify-center text-[#C4B5FD]">
+                              {coverSrc ? (
                                 <img
-                                  src={pl.tracks[0].thumbnail}
+                                  src={coverSrc}
                                   alt={pl.name}
                                   referrerPolicy="no-referrer"
-                                  className="w-full h-full object-cover"
+                                  decoding="async"
+                                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                 />
                               ) : (
-                                <ListMusic className="w-5 h-5" />
+                                <ListMusic className="w-6 h-6" />
                               )}
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-semibold text-white truncate">{pl.name}</p>
-                              <p className="text-xs text-slate-400 font-mono-tabular">
-                                {pl.tracks.length} {pl.tracks.length === 1 ? 'track' : 'tracks'}
+                              <p className="text-xs text-[#9E93BA] font-mono-tabular mt-0.5">
+                                {pl.tracks.length} {pl.tracks.length === 1 ? 'song' : 'songs'}
                               </p>
                             </div>
                           </button>
@@ -1757,7 +2040,7 @@ export function LibraryPage({
                                 setEditName(pl.name);
                               }}
                               aria-label={`Rename ${pl.name}`}
-                              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5"
+                              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#8E84A8] hover:text-white hover:bg-white/[0.06]"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -1776,7 +2059,7 @@ export function LibraryPage({
                                 }
                               }}
                               aria-label={`Delete ${pl.name}`}
-                              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/5"
+                              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#8E84A8] hover:text-rose-400 hover:bg-white/[0.06]"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1786,121 +2069,6 @@ export function LibraryPage({
                     </div>
                   );
                 })}
-              </div>
-
-              {/* Selected Playlist Detail */}
-              <div className="md:col-span-7 lg:col-span-8">
-                {selectedPlaylist ? (
-                  <div className="rounded-2xl bg-[#11131A] border border-white/[0.08] p-5 space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.07]">
-                      <div>
-                        <h3 className="text-xl font-bold text-white">{selectedPlaylist.name}</h3>
-                        {selectedPlaylist.description && (
-                          <p className="text-xs text-slate-400 mt-1">{selectedPlaylist.description}</p>
-                        )}
-                      </div>
-                      {selectedPlaylist.tracks.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => playTrack(selectedPlaylist.tracks[0], selectedPlaylist.tracks)}
-                            className="h-9 px-3.5 rounded-xl bg-[#4F6BFF] hover:bg-[#415CE6] text-xs font-semibold text-white inline-flex items-center gap-1.5"
-                          >
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                            <span>Play All</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleShufflePlay(selectedPlaylist.tracks)}
-                            className="h-9 px-3.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] text-xs font-medium text-white inline-flex items-center gap-1.5"
-                          >
-                            <Shuffle className="w-3.5 h-3.5" />
-                            <span>Shuffle</span>
-                          </button>
-                          {selectedPlaylist.tracks.some((t) => !t.isOffline) && (
-                            <button
-                              type="button"
-                              disabled={isBatchDownloading}
-                              onClick={() =>
-                                void batchDownloadTracks(
-                                  selectedPlaylist.tracks.filter((t) => !t.isOffline),
-                                  selectedPlaylist.name,
-                                  false
-                                )
-                              }
-                              className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                            >
-                              {isBatchDownloading &&
-                              batchDownloadState?.label === selectedPlaylist.name ? (
-                                <>
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  <span className="font-mono-tabular">
-                                    {batchDownloadState.completed}/{batchDownloadState.total}
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <Download className="w-3.5 h-3.5" />
-                                  <span>Download Playlist</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {selectedPlaylist.tracks.length === 0 ? (
-                      <div className="py-10 text-center space-y-3">
-                        <p className="text-sm text-slate-400">This playlist has no tracks yet.</p>
-                        <button
-                          type="button"
-                          onClick={() => onNavigate('search')}
-                          className="h-9 px-4 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-white inline-flex items-center gap-1.5"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                          <span>Find Songs to Add</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {selectedPlaylist.tracks.map((track, idx) => (
-                          <TrackRow
-                            key={track.id}
-                            track={track}
-                            index={idx}
-                            queueContext={selectedPlaylist.tracks}
-                            onAddToPlaylist={onAddToPlaylist}
-                            rightAction={
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (
-                                    await confirm({
-                                      title: 'Remove Track?',
-                                      message: `Remove "${track.title}" from "${selectedPlaylist.name}"?`,
-                                      confirmText: 'Remove',
-                                    })
-                                  ) {
-                                    removeTrackFromPlaylist(selectedPlaylist.id, track.id);
-                                  }
-                                }}
-                                aria-label={`Remove ${track.title} from playlist`}
-                                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/5"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            }
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl bg-[#11131A] border border-white/[0.06] p-10 text-center text-sm text-slate-400">
-                    Select a playlist on the left to inspect or play its tracks.
-                  </div>
-                )}
               </div>
             </div>
           )}

@@ -184,7 +184,7 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
         <div
           className={`w-full max-w-7xl mx-auto flex flex-col ${
             isExpanded && currentTrack
-              ? 'h-[100dvh] px-3 sm:px-5 lg:px-8 py-2 sm:py-3 lg:py-4 overflow-hidden'
+              ? 'h-[100dvh] px-3 sm:px-5 lg:px-8 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] sm:py-3 lg:py-4 overflow-hidden'
               : 'h-full overflow-hidden'
           }`}
         >
@@ -1020,7 +1020,7 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
 
       {/* Side Queue Drawer (when not expanded) */}
       {isQueueOpen && !isExpanded && currentTrack && (
-        <div className="fixed right-3 sm:right-4 bottom-[136px] md:bottom-24 z-40 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl bg-[#11131A]/95 backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden">
+        <div className="fixed right-3 sm:right-4 bottom-[calc(142px+env(safe-area-inset-bottom,0px))] md:bottom-24 z-40 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl bg-[#110C1D]/98 md:bg-[#11131A]/95 md:backdrop-blur-xl border border-white/10 shadow-2xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07]">
             <div className="flex items-center gap-2">
               <ListMusic className="w-4 h-4 text-[#7A90FF]" />
@@ -1211,23 +1211,23 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
       {/* Persistent 2-Row Bottom Docked Mini-Player Bar (Visible on Mobile, Tablet, Laptop & PC — Zero Overlap or Cutoffs!) */}
       {currentTrack && !isExpanded && (
         <div
-          style={{ borderTopColor: ambient.glowStrong }}
-          className="fixed bottom-[56px] md:bottom-0 left-0 md:left-[76px] lg:left-56 xl:left-64 right-0 z-40 bg-gradient-to-r from-[#160A2B]/96 via-[#110822]/96 to-[#081A28]/96 backdrop-blur-2xl border-t shadow-[0_-10px_32px_rgba(255,46,151,0.28)] transition-colors duration-500"
+          style={{ borderTopColor: 'rgba(196, 181, 253, 0.22)' }}
+          className="fixed bottom-[calc(56px+env(safe-area-inset-bottom,0px))] md:bottom-0 right-0 z-40 vibra-mini-player-offset bg-[#0D0916]/98 md:bg-gradient-to-r md:from-[#0B0714]/96 md:via-[#0F0B19]/96 md:to-[#0B0714]/96 md:backdrop-blur-2xl border-t shadow-[0_-8px_24px_rgba(0,0,0,0.55)] md:shadow-[0_-12px_36px_rgba(0,0,0,0.6),0_-1px_24px_rgba(157,122,255,0.14)]"
         >
-          {/* Row 1: Full-Width Interactive Colored Seek Bar with Timestamps */}
+          {/* Row 1: Full-Width Interactive Seek Bar with Timestamps */}
           <div className="px-3 sm:px-4 lg:px-6 pt-1.5 pb-0.5 flex items-center gap-2">
-            <span className="font-mono-tabular text-[10px] sm:text-[11px] font-bold text-[#7EF9FF] min-w-[34px] sm:min-w-[42px] whitespace-nowrap text-right shrink-0">
+            <span className="font-mono-tabular text-[10px] sm:text-[11px] font-semibold text-[#C4B5FD] min-w-[34px] sm:min-w-[42px] whitespace-nowrap text-right shrink-0">
               {formatSeconds(currentTime)}
             </span>
             <div className="relative flex-1 h-3.5 sm:h-4 flex items-center group px-1">
               <div className="w-full h-1 sm:h-1.5 bg-white/15 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full"
-                  style={{ width: `${progressPct}%`, background: ambient.accentGradient }}
+                  style={{ width: `${progressPct}%`, background: 'linear-gradient(90deg, #8B5CF6, #C4B5FD, #F2B8A2)' }}
                 />
               </div>
               <div
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white shadow-[0_0_12px_rgba(255,46,151,0.95)] ring-2 ring-[#FF2E97] transition-transform group-hover:scale-110"
+                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white shadow-[0_0_10px_rgba(157,122,255,0.85)] ring-2 ring-[#9D7AFF] transition-transform group-hover:scale-110"
                 style={{ left: `calc(4px + (100% - 8px) * ${progressPct / 100})` }}
               />
               <input
@@ -1288,14 +1288,8 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 <p className="text-[13px] sm:text-[13.5px] lg:text-sm font-semibold text-white truncate leading-snug">
                   {currentTrack.title}
                 </p>
-                <p className="text-[11px] sm:text-xs text-slate-300/90 truncate flex items-center gap-1.5">
-                  <span className="truncate lg:max-w-[55%]">{currentTrack.artist}</span>
-                  {nextUpTrack ? (
-                    <span className="hidden lg:inline text-slate-400 truncate min-w-0">
-                      · <span className="text-[#98ACFF] font-medium">Up Next:</span>{' '}
-                      {nextUpTrack.title}
-                    </span>
-                  ) : null}
+                <p className="text-[11px] sm:text-xs text-slate-300/90 truncate">
+                  {currentTrack.artist}
                 </p>
               </button>
 
@@ -1324,8 +1318,8 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
               </div>
             </div>
 
-            {/* Center: Transport Controls (Sleek Play + Next on mobile, full transport on sm+) */}
-            <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
+            {/* Center: Transport Controls (Compact Prev + Play + Next on mobile, full transport on sm+) */}
+            <div className="flex items-center gap-0.5 sm:gap-1 lg:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleShuffle}
@@ -1343,9 +1337,9 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 onClick={prevTrack}
                 aria-label="Previous"
                 title="Previous"
-                className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/5 shrink-0"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/[0.06] active:scale-95 transition-all shrink-0"
               >
-                <SkipBack className="w-[18px] h-[18px] fill-current" />
+                <SkipBack className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
               </button>
 
               <button
@@ -1353,7 +1347,7 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 onClick={togglePlay}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
                 title={isPlaying ? 'Pause' : 'Play'}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-[#07080D] hover:scale-105 active:scale-95 flex items-center justify-center shadow-[0_4px_14px_rgba(255,255,255,0.18)] transition-transform shrink-0"
+                className="w-8.5 h-8.5 sm:w-10 sm:h-10 rounded-full bg-white text-[#07080D] hover:scale-105 active:scale-95 flex items-center justify-center shadow-[0_4px_14px_rgba(255,255,255,0.18)] transition-transform shrink-0"
               >
                 {isBuffering ? (
                   <span className="w-4 h-4 border-2 border-[#07080D]/30 border-t-[#07080D] rounded-full animate-spin" />
@@ -1369,9 +1363,9 @@ export function PersistentPlayer({ onAddToPlaylist }: PersistentPlayerProps) {
                 onClick={nextTrack}
                 aria-label="Next"
                 title="Next"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/[0.06] active:scale-95 transition-all shrink-0"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/[0.06] active:scale-95 transition-all shrink-0"
               >
-                <SkipForward className="w-[18px] h-[18px] fill-current" />
+                <SkipForward className="w-4 h-4 sm:w-[18px] sm:h-[18px] fill-current" />
               </button>
 
               <button

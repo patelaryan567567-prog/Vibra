@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vibra-offline-shell-v4';
+const CACHE_NAME = 'vibra-offline-shell-v5';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -62,9 +62,10 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept /api/, /jio-f220b.js, or Vite dev source/module paths
+  // Never intercept /api/, /__/ (Firebase Auth), /jio-f220b.js, or Vite dev source/module paths
   if (
     url.pathname.indexOf('/api/') === 0 ||
+    url.pathname.indexOf('/__/') === 0 ||
     url.pathname.indexOf('/jio-f220b.js') === 0 ||
     url.pathname.indexOf('/src/') === 0 ||
     url.pathname.indexOf('/@') === 0 ||

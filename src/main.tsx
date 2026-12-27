@@ -1,4 +1,5 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
+import { AuthProvider } from './context/AuthContext';
 import App from './App.tsx';
 import './index.css';
 
@@ -9,7 +10,9 @@ const win = window as unknown as {
 
 if (!win.__VIBRA_JIO_BOOTED__) {
   win.__VIBRA_REACT_MOUNTED__ = true;
-  createRoot(document.getElementById('root')!).render(<App />);
+  createRoot(document.getElementById('root')!).render(
+    <AuthProvider>
+      <App />
+    </AuthProvider>
+  );
 }
-
-

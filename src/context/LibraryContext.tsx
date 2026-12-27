@@ -10,6 +10,14 @@ import type {
   Track,
   TrackResumeInfo,
 } from '../types/music';
+import { useAuth } from './AuthContext';
+import {
+  deletePlaylistFromCloud,
+  loadUserLibraryFromCloud,
+  sanitizeTrackForCloud,
+  saveLibrarySliceToCloud,
+  savePlaylistToCloud,
+} from '../services/cloudLibrary';
 
 const STORAGE_KEYS = {
   favourites: 'vibra_favourites_v1',
@@ -76,6 +84,8 @@ export interface ToastMessage {
   text: string;
 }
 
+export type CloudSyncState = 'idle' | 'syncing' | 'synced' | 'error';
+
 interface LibraryContextValue {
   favourites: Track[];
   recentlyPlayed: RecentlyPlayedItem[];
@@ -83,6 +93,8 @@ interface LibraryContextValue {
   playlists: Playlist[];
   listeningStats: ListeningStats;
   trackPositions: Record<string, TrackResumeInfo>;
+  cloudSyncState: CloudSyncState;
+  lastSyncedAt: number | null;
   toast: ToastMessage | null;
   showToast: (text: string) => void;
   isFavourite: (trackId: string) => boolean;
@@ -98,12 +110,24 @@ interface LibraryContextValue {
   addSearchQuery: (query: string) => void;
   removeSearchQuery: (query: string) => void;
   clearSearchHistory: () => void;
-  createPlaylist: (name: string, description?: string, initialTrack?: Track) => Playlist;
-  createPlaylistWithTracks: (name: string, tracks: Track[], description?: string) => Playlist;
+  createPlaylist: (
+    name: string,
+    description?: string,
+    initialTrack?: Track,
+    coverUrl?: string
+  ) => Playlist;
+  createPlaylistWithTracks: (
+    name: string,
+    tracks: Track[],
+    description?: string,
+    coverUrl?: string
+  ) => Playlist;
   renamePlaylist: (playlistId: string, name: string, description?: string) => void;
+  updatePlaylistCover: (playlistId: string, coverUrl: string) => void;
   deletePlaylist: (playlistId: string) => void;
   addTrackToPlaylist: (playlistId: string, track: Track) => void;
   removeTrackFromPlaylist: (playlistId: string, trackId: string) => void;
+  syncLibraryNow: () => Promise<void>;
   exportLibraryBackup: (offlinePlaylists?: OfflinePlaylist[]) => LibraryBackupPayload;
   importLibraryBackup: (
     payload: unknown,
@@ -113,7 +137,45 @@ interface LibraryContextValue {
 
 const LibraryContext = createContext<LibraryContextValue | null>(null);
 
+function mergeTracksUnique(primary: Track[], secondary: Track[]): Track[] {
+  const seen = new Set<string>();
+  const out: Track[] = [];
+  for (const t of [...primary, ...secondary]) {
+    if (!t || !t.id || seen.has(t.id)) continue;
+    seen.add(t.id);
+    out.push(t);
+  }
+  return out.slice(0, 400);
+}
+
+function mergePlaylistsLists(cloudPls: Playlist[], localPls: Playlist[]): Playlist[] {
+  const byId = new Map<string, Playlist>();
+  for (const pl of cloudPls) {
+    byId.set(pl.id, pl);
+  }
+  for (const local of localPls) {
+    const existing = byId.get(local.id);
+    if (!existing) {
+      byId.set(local.id, local);
+    } else if (local.updatedAt > existing.updatedAt) {
+      byId.set(local.id, {
+        ...local,
+        coverUrl: local.coverUrl !== undefined ? local.coverUrl : existing.coverUrl,
+        tracks: mergeTracksUnique(local.tracks, existing.tracks),
+      });
+    } else {
+      byId.set(local.id, {
+        ...existing,
+        coverUrl: existing.coverUrl !== undefined ? existing.coverUrl : local.coverUrl,
+        tracks: mergeTracksUnique(existing.tracks, local.tracks),
+      });
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
 export function LibraryProvider({ children }: { children: React.ReactNode }) {
+  const { user, authReady } = useAuth();
   const [favourites, setFavourites] = useState<Track[]>(() => readStorage(STORAGE_KEYS.favourites, []));
   const [recentlyPlayed, setRecentlyPlayed] = useState<RecentlyPlayedItem[]>(() =>
     readStorage(STORAGE_KEYS.recentlyPlayed, [])
@@ -139,6 +201,25 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const trackPositionsRef = useRef(trackPositions);
   trackPositionsRef.current = trackPositions;
 
+  const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const hydratedUidRef = useRef<string | null>(null);
+  const syncingRef = useRef(false);
+  const dirtySlicesRef = useRef<Set<string>>(new Set());
+  const dirtyPlaylistIdsRef = useRef<Set<string>>(new Set());
+  const deletedPlaylistIdsRef = useRef<Set<string>>(new Set());
+
+  const favouritesRef = useRef(favourites);
+  favouritesRef.current = favourites;
+  const recentlyPlayedRef = useRef(recentlyPlayed);
+  recentlyPlayedRef.current = recentlyPlayed;
+  const searchHistoryRef = useRef(searchHistory);
+  searchHistoryRef.current = searchHistory;
+  const playlistsRef = useRef(playlists);
+  playlistsRef.current = playlists;
+  const listeningStatsRef = useRef(listeningStats);
+  listeningStatsRef.current = listeningStats;
+
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   useEffect(() => writeStorage(STORAGE_KEYS.favourites, favourites), [favourites]);
@@ -155,6 +236,374 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       setToast((prev) => (prev?.id === id ? null : prev));
     }, 2800);
   }, []);
+
+  const flushCloudChanges = useCallback(async (uid: string) => {
+    if (!uid || syncingRef.current) return;
+    const slices = Array.from(dirtySlicesRef.current);
+    const plIds = Array.from(dirtyPlaylistIdsRef.current);
+    const delIds = Array.from(deletedPlaylistIdsRef.current);
+    if (slices.length === 0 && plIds.length === 0 && delIds.length === 0) return;
+
+    dirtySlicesRef.current.clear();
+    dirtyPlaylistIdsRef.current.clear();
+    deletedPlaylistIdsRef.current.clear();
+    syncingRef.current = true;
+    setCloudSyncState('syncing');
+
+    try {
+      const tasks: Promise<void>[] = [];
+      for (const slice of slices) {
+        if (slice === 'favourites') {
+          const items = favouritesRef.current.slice(0, 400).map(sanitizeTrackForCloud);
+          tasks.push(saveLibrarySliceToCloud(uid, 'favourites', { items }, items.length));
+        } else if (slice === 'recentlyPlayed') {
+          const items = recentlyPlayedRef.current.slice(0, 60).map((r) => ({
+            track: sanitizeTrackForCloud(r.track),
+            playedAt: r.playedAt,
+          }));
+          tasks.push(saveLibrarySliceToCloud(uid, 'recentlyPlayed', { items }, items.length));
+        } else if (slice === 'searchHistory') {
+          const items = searchHistoryRef.current.slice(0, 25).map((s) => ({
+            query: String(s.query || '').slice(0, 160),
+            timestamp: s.timestamp,
+          }));
+          tasks.push(saveLibrarySliceToCloud(uid, 'searchHistory', { items }, items.length));
+        } else if (slice === 'stats') {
+          const st = listeningStatsRef.current;
+          // Bound track/artist maps to keep document well under 1MB
+          const boundedTracks = Object.fromEntries(
+            Object.entries(st.trackStats || {})
+              .sort((a, b) => (b[1]?.lastPlayedAt || 0) - (a[1]?.lastPlayedAt || 0))
+              .slice(0, 120)
+              .map(([k, v]) => [
+                k,
+                {
+                  track: sanitizeTrackForCloud(v.track),
+                  playCount: v.playCount,
+                  lastPlayedAt: v.lastPlayedAt,
+                },
+              ])
+          );
+          const boundedArtists = Object.fromEntries(
+            Object.entries(st.artistStats || {})
+              .sort((a, b) => (b[1]?.lastPlayedAt || 0) - (a[1]?.lastPlayedAt || 0))
+              .slice(0, 80)
+          );
+          const boundedDaily = Object.fromEntries(
+            Object.entries(st.dailyPlays || {})
+              .sort((a, b) => b[0].localeCompare(a[0]))
+              .slice(0, 90)
+          );
+          tasks.push(
+            saveLibrarySliceToCloud(
+              uid,
+              'stats',
+              {
+                totalPlays: st.totalPlays,
+                totalSecondsListened: st.totalSecondsListened,
+                trackStats: boundedTracks,
+                artistStats: boundedArtists,
+                dailyPlays: boundedDaily,
+              },
+              Math.min(100000, st.totalPlays)
+            )
+          );
+        } else if (slice === 'trackPositions') {
+          const posEntries = Object.entries(trackPositionsRef.current || {})
+            .sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0))
+            .slice(0, 150);
+          tasks.push(
+            saveLibrarySliceToCloud(
+              uid,
+              'trackPositions',
+              { positions: Object.fromEntries(posEntries) },
+              posEntries.length
+            )
+          );
+        }
+      }
+
+      for (const plId of plIds) {
+        const pl = playlistsRef.current.find((p) => p.id === plId);
+        if (pl) {
+          tasks.push(savePlaylistToCloud(uid, pl));
+        }
+      }
+
+      for (const delId of delIds) {
+        tasks.push(deletePlaylistFromCloud(uid, delId));
+      }
+
+      await Promise.all(tasks);
+      setCloudSyncState('synced');
+      setLastSyncedAt(Date.now());
+    } catch (err) {
+      console.warn('Cloud sync failed:', err);
+      setCloudSyncState('error');
+    } finally {
+      syncingRef.current = false;
+    }
+  }, []);
+
+  const scheduleCloudSync = useCallback(
+    (delayMs = 1500) => {
+      if (!user || !user.emailVerified || hydratedUidRef.current !== user.uid) return;
+      window.setTimeout(() => {
+        void flushCloudChanges(user.uid);
+      }, delayMs);
+    },
+    [flushCloudChanges, user]
+  );
+
+  const syncLibraryNow = useCallback(async () => {
+    if (!user || !user.emailVerified) return;
+    dirtySlicesRef.current.add('favourites');
+    dirtySlicesRef.current.add('recentlyPlayed');
+    dirtySlicesRef.current.add('searchHistory');
+    dirtySlicesRef.current.add('stats');
+    dirtySlicesRef.current.add('trackPositions');
+    for (const pl of playlistsRef.current) {
+      dirtyPlaylistIdsRef.current.add(pl.id);
+    }
+    await flushCloudChanges(user.uid);
+  }, [flushCloudChanges, user]);
+
+  // Initial hydration & merge when signing in with Google
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      hydratedUidRef.current = null;
+      setCloudSyncState('idle');
+      return;
+    }
+    if (hydratedUidRef.current === user.uid || !user.emailVerified) return;
+
+    let cancelled = false;
+    setCloudSyncState('syncing');
+
+    (async () => {
+      try {
+        const cloud = await loadUserLibraryFromCloud(user.uid);
+        if (cancelled) return;
+
+        // Merge cloud and local so users never lose existing songs or playlists
+        const mergedFavs = mergeTracksUnique(favouritesRef.current, cloud.favourites || []);
+        const mergedPlaylists = mergePlaylistsLists(cloud.playlists || [], playlistsRef.current);
+
+        const recentMap = new Map<string, RecentlyPlayedItem>();
+        for (const item of [...(cloud.recentlyPlayed || []), ...recentlyPlayedRef.current]) {
+          if (!item?.track?.id) continue;
+          const prevItem = recentMap.get(item.track.id);
+          if (!prevItem || item.playedAt > prevItem.playedAt) {
+            recentMap.set(item.track.id, item);
+          }
+        }
+        const mergedRecent = Array.from(recentMap.values())
+          .sort((a, b) => b.playedAt - a.playedAt)
+          .slice(0, 60);
+
+        const searchMap = new Map<string, SearchHistoryItem>();
+        for (const item of [...(cloud.searchHistory || []), ...searchHistoryRef.current]) {
+          if (!item?.query) continue;
+          const k = item.query.toLowerCase();
+          const prevItem = searchMap.get(k);
+          if (!prevItem || item.timestamp > prevItem.timestamp) {
+            searchMap.set(k, item);
+          }
+        }
+        const mergedSearch = Array.from(searchMap.values())
+          .sort((a, b) => b.timestamp - a.timestamp)
+          .slice(0, 25);
+
+        const mergedPositions: Record<string, TrackResumeInfo> = {
+          ...(cloud.trackPositions || {}),
+        };
+        for (const [id, info] of Object.entries(trackPositionsRef.current || {})) {
+          if (!mergedPositions[id] || info.updatedAt > mergedPositions[id].updatedAt) {
+            mergedPositions[id] = info;
+          }
+        }
+
+        const cStats = cloud.listeningStats || EMPTY_STATS;
+        const lStats = listeningStatsRef.current;
+        const mergedTrackStats = { ...cStats.trackStats };
+        for (const [id, st] of Object.entries(lStats.trackStats || {})) {
+          const prev = mergedTrackStats[id];
+          if (!prev) mergedTrackStats[id] = st;
+          else {
+            mergedTrackStats[id] = {
+              track: prev.track || st.track,
+              playCount: Math.max(prev.playCount, st.playCount),
+              lastPlayedAt: Math.max(prev.lastPlayedAt, st.lastPlayedAt),
+            };
+          }
+        }
+        const mergedArtistStats = { ...cStats.artistStats };
+        for (const [k, st] of Object.entries(lStats.artistStats || {})) {
+          const prev = mergedArtistStats[k];
+          if (!prev) mergedArtistStats[k] = st;
+          else {
+            mergedArtistStats[k] = {
+              artist: prev.artist || st.artist,
+              playCount: Math.max(prev.playCount, st.playCount),
+              lastPlayedAt: Math.max(prev.lastPlayedAt, st.lastPlayedAt),
+            };
+          }
+        }
+        const mergedDailyPlays = { ...cStats.dailyPlays };
+        for (const [day, count] of Object.entries(lStats.dailyPlays || {})) {
+          mergedDailyPlays[day] = Math.max(mergedDailyPlays[day] ?? 0, count);
+        }
+        const mergedStats: ListeningStats = {
+          totalPlays: Math.max(cStats.totalPlays, lStats.totalPlays),
+          totalSecondsListened: Math.max(
+            cStats.totalSecondsListened,
+            lStats.totalSecondsListened
+          ),
+          trackStats: mergedTrackStats,
+          artistStats: mergedArtistStats,
+          dailyPlays: mergedDailyPlays,
+        };
+
+        setFavourites(mergedFavs);
+        setPlaylists(mergedPlaylists);
+        setRecentlyPlayed(mergedRecent);
+        setSearchHistory(mergedSearch);
+        setTrackPositions(mergedPositions);
+        setListeningStats(mergedStats);
+
+        hydratedUidRef.current = user.uid;
+
+        // Push any local-only additions up to cloud once after initial merge
+        const cloudFavIds = new Set((cloud.favourites || []).map((t) => t.id));
+        if (mergedFavs.some((t) => !cloudFavIds.has(t.id)) || cloud.favourites === null) {
+          dirtySlicesRef.current.add('favourites');
+        }
+        const cloudPlMap = new Map((cloud.playlists || []).map((p) => [p.id, p]));
+        for (const pl of mergedPlaylists) {
+          const cPl = cloudPlMap.get(pl.id);
+          if (!cPl || pl.tracks.length !== cPl.tracks.length || pl.updatedAt > cPl.updatedAt) {
+            dirtyPlaylistIdsRef.current.add(pl.id);
+          }
+        }
+        if (mergedRecent.length > (cloud.recentlyPlayed?.length || 0)) {
+          dirtySlicesRef.current.add('recentlyPlayed');
+        }
+        if (mergedSearch.length > (cloud.searchHistory?.length || 0)) {
+          dirtySlicesRef.current.add('searchHistory');
+        }
+        if (mergedStats.totalPlays > (cloud.listeningStats?.totalPlays || 0)) {
+          dirtySlicesRef.current.add('stats');
+        }
+
+        // Flush with fresh refs on next microtask
+        window.setTimeout(() => {
+          if (!cancelled) {
+            void flushCloudChanges(user.uid);
+          }
+        }, 400);
+
+        setCloudSyncState('synced');
+        setLastSyncedAt(Date.now());
+      } catch (err) {
+        console.warn('Initial cloud library load failed:', err);
+        if (!cancelled) {
+          hydratedUidRef.current = user.uid;
+          setCloudSyncState('error');
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, flushCloudChanges, user]);
+
+  // Debounced listeners for ongoing edits after hydration
+  const prevFavsKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = favourites.map((t) => t.id).join(',');
+    if (prevFavsKey.current !== null && prevFavsKey.current !== key && hydratedUidRef.current) {
+      dirtySlicesRef.current.add('favourites');
+      scheduleCloudSync(1200);
+    }
+    prevFavsKey.current = key;
+  }, [favourites, scheduleCloudSync]);
+
+  const prevRecentKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = recentlyPlayed.map((r) => `${r.track.id}:${r.playedAt}`).join(',');
+    if (prevRecentKey.current !== null && prevRecentKey.current !== key && hydratedUidRef.current) {
+      dirtySlicesRef.current.add('recentlyPlayed');
+      scheduleCloudSync(2500);
+    }
+    prevRecentKey.current = key;
+  }, [recentlyPlayed, scheduleCloudSync]);
+
+  const prevSearchKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = searchHistory.map((s) => `${s.query}:${s.timestamp}`).join(',');
+    if (prevSearchKey.current !== null && prevSearchKey.current !== key && hydratedUidRef.current) {
+      dirtySlicesRef.current.add('searchHistory');
+      scheduleCloudSync(1800);
+    }
+    prevSearchKey.current = key;
+  }, [searchHistory, scheduleCloudSync]);
+
+  const prevStatsKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${listeningStats.totalPlays}:${Math.floor(listeningStats.totalSecondsListened / 30)}`;
+    if (prevStatsKey.current !== null && prevStatsKey.current !== key && hydratedUidRef.current) {
+      dirtySlicesRef.current.add('stats');
+      scheduleCloudSync(4000);
+    }
+    prevStatsKey.current = key;
+  }, [listeningStats, scheduleCloudSync]);
+
+  const prevPositionsKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = Object.entries(trackPositions)
+      .map(([k, v]) => `${k}:${Math.floor(v.positionSeconds / 10)}`)
+      .join(',');
+    if (
+      prevPositionsKey.current !== null &&
+      prevPositionsKey.current !== key &&
+      hydratedUidRef.current
+    ) {
+      dirtySlicesRef.current.add('trackPositions');
+      scheduleCloudSync(6000);
+    }
+    prevPositionsKey.current = key;
+  }, [trackPositions, scheduleCloudSync]);
+
+  const prevPlaylistsSnap = useRef<Map<string, number> | null>(null);
+  useEffect(() => {
+    const nextMap = new Map<string, number>();
+    for (const pl of playlists) {
+      nextMap.set(pl.id, pl.updatedAt);
+    }
+    if (prevPlaylistsSnap.current !== null && hydratedUidRef.current) {
+      let changed = false;
+      for (const [id, updatedAt] of nextMap.entries()) {
+        if (prevPlaylistsSnap.current.get(id) !== updatedAt) {
+          dirtyPlaylistIdsRef.current.add(id);
+          deletedPlaylistIdsRef.current.delete(id);
+          changed = true;
+        }
+      }
+      for (const oldId of prevPlaylistsSnap.current.keys()) {
+        if (!nextMap.has(oldId)) {
+          deletedPlaylistIdsRef.current.add(oldId);
+          dirtyPlaylistIdsRef.current.delete(oldId);
+          changed = true;
+        }
+      }
+      if (changed) {
+        scheduleCloudSync(900);
+      }
+    }
+    prevPlaylistsSnap.current = nextMap;
+  }, [playlists, scheduleCloudSync]);
 
   const isFavourite = useCallback(
     (trackId: string) => favourites.some((t) => t.id === trackId),
@@ -334,12 +783,14 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const createPlaylist = useCallback(
-    (name: string, description = '', initialTrack?: Track): Playlist => {
+    (name: string, description = '', initialTrack?: Track, coverUrl?: string): Playlist => {
       const now = Date.now();
+      const cleanCover = (coverUrl || '').trim();
       const newPlaylist: Playlist = {
         id: `pl_${now}_${Math.random().toString(36).slice(2, 7)}`,
         name: name.trim() || 'Untitled Playlist',
         description: description.trim(),
+        ...(cleanCover ? { coverUrl: cleanCover } : {}),
         tracks: initialTrack ? [initialTrack] : [],
         createdAt: now,
         updatedAt: now,
@@ -356,7 +807,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const createPlaylistWithTracks = useCallback(
-    (name: string, tracks: Track[], description = ''): Playlist => {
+    (name: string, tracks: Track[], description = '', coverUrl?: string): Playlist => {
       const now = Date.now();
       const seen = new Set<string>();
       const uniqueTracks = tracks.filter((t) => {
@@ -364,10 +815,12 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         seen.add(t.id);
         return true;
       });
+      const cleanCover = (coverUrl || '').trim();
       const newPlaylist: Playlist = {
         id: `pl_${now}_${Math.random().toString(36).slice(2, 7)}`,
         name: name.trim() || 'Queue Snapshot',
         description: description.trim(),
+        ...(cleanCover ? { coverUrl: cleanCover } : {}),
         tracks: uniqueTracks,
         createdAt: now,
         updatedAt: now,
@@ -394,6 +847,28 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         )
       );
       showToast('Updated playlist details');
+    },
+    [showToast]
+  );
+
+  const updatePlaylistCover = useCallback(
+    (playlistId: string, coverUrl: string) => {
+      const cleanCover = coverUrl.trim();
+      setPlaylists((prev) =>
+        prev.map((pl) => {
+          if (pl.id !== playlistId) return pl;
+          if (!cleanCover) {
+            const { coverUrl: _removed, ...rest } = pl;
+            return { ...rest, updatedAt: Date.now() };
+          }
+          return {
+            ...pl,
+            coverUrl: cleanCover,
+            updatedAt: Date.now(),
+          };
+        })
+      );
+      showToast(cleanCover ? 'Playlist cover updated' : 'Playlist cover reset to track art');
     },
     [showToast]
   );
@@ -630,6 +1105,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       playlists,
       listeningStats,
       trackPositions,
+      cloudSyncState,
+      lastSyncedAt,
       toast,
       showToast,
       isFavourite,
@@ -648,9 +1125,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       createPlaylist,
       createPlaylistWithTracks,
       renamePlaylist,
+      updatePlaylistCover,
       deletePlaylist,
       addTrackToPlaylist,
       removeTrackFromPlaylist,
+      syncLibraryNow,
       exportLibraryBackup,
       importLibraryBackup,
     }),
@@ -661,6 +1140,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       playlists,
       listeningStats,
       trackPositions,
+      cloudSyncState,
+      lastSyncedAt,
       toast,
       showToast,
       isFavourite,
@@ -679,9 +1160,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       createPlaylist,
       createPlaylistWithTracks,
       renamePlaylist,
+      updatePlaylistCover,
       deletePlaylist,
       addTrackToPlaylist,
       removeTrackFromPlaylist,
+      syncLibraryNow,
       exportLibraryBackup,
       importLibraryBackup,
     ]

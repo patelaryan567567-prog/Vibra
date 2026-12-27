@@ -490,43 +490,25 @@ export const TrackCard = React.memo(function TrackCard({
       onMouseEnter={() => {
         if (!isOfflineEntry) prewarmTrackAudio(track);
       }}
-      onTouchStart={() => {
-        if (!isOfflineEntry) prewarmTrackAudio(track);
-      }}
-      style={{
-        boxShadow: isCurrent
-          ? `0 0 26px -4px ${neon.hex}B0, inset 0 0 20px -10px ${neon.hex}75`
-          : neon.glowShadow,
-      }}
+      style={
+        isCurrent
+          ? {
+              boxShadow: '0 0 24px -10px rgba(157,122,255,0.5), inset 0 1px 0 rgba(255,255,255,0.1)',
+            }
+          : undefined
+      }
       className={`group relative overflow-hidden flex flex-col h-full rounded-2xl ${neon.surfaceTint} border ${
-        isCurrent ? 'border-white/60' : neon.borderClass
-      } transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.985] p-2.5 pl-3.5 sm:p-3 sm:pl-4`}
+        isCurrent ? 'border-[#A78BFA]/60' : neon.borderClass
+      } transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.985] p-2.5 sm:p-3`}
     >
-      {/* Glowing Neon Colored Left & Right Side Strips */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-2.5 left-0 w-[3.5px] rounded-r-full"
-        style={{
-          background: neon.sideBarGradient,
-          boxShadow: `0 0 12px 1px ${neon.hex}`,
-        }}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-4 right-0 w-[2.5px] rounded-l-full opacity-75 group-hover:opacity-100 transition-opacity"
-        style={{
-          background: neon.sideBarGradient,
-          boxShadow: `0 0 10px 1px ${neon.hex}`,
-        }}
-      />
-
       {/* Artwork / Thumbnail */}
-      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#1B0E2E] ring-1 ring-white/15 mb-2.5">
+      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#140E22] ring-1 ring-white/[0.08] mb-2.5">
         {!imgError ? (
           <img
             src={track.thumbnail}
             alt={track.title}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.05]"
@@ -568,17 +550,10 @@ export const TrackCard = React.memo(function TrackCard({
         {/* Active track indicator */}
         {isCurrent && (
           <div
-            style={
-              !isActiveOffline
-                ? { backgroundColor: neon.hex, boxShadow: `0 0 12px ${neon.hex}` }
-                : undefined
-            }
-            className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide shadow ${
+            className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide shadow-md backdrop-blur-md ${
               isActiveOffline
-                ? 'bg-emerald-500 text-white'
-                : neon.id === 'gold' || neon.id === 'cyan' || neon.id === 'emerald'
-                  ? 'text-[#0B0718]'
-                  : 'text-white'
+                ? 'bg-emerald-500/90 text-white'
+                : 'bg-[#7C5CE0]/90 text-white border border-white/20'
             }`}
           >
             {isCurrentPlaying ? 'Playing' : 'Paused'}
@@ -855,44 +830,28 @@ export const TrackRow = React.memo(function TrackRow({
     }
   };
 
-  const rowNeon = getNeonThemeByKey(track.id, index ?? 0);
-
   return (
     <div
       onMouseEnter={() => {
         if (!isOfflineEntry) prewarmTrackAudio(track);
       }}
-      onTouchStart={() => {
-        if (!isOfflineEntry) prewarmTrackAudio(track);
-      }}
-      style={{
-        boxShadow: isCurrent
-          ? `0 0 22px -6px ${rowNeon.hex}95`
-          : `0 0 14px -8px ${rowNeon.hex}55`,
-      }}
-      className={`group relative overflow-hidden flex items-center gap-2.5 sm:gap-3 px-3 pl-4 py-2.5 rounded-xl border transition-all ${
+      style={
+        isCurrent
+          ? {
+              boxShadow: '0 0 20px -10px rgba(157,122,255,0.45), inset 0 1px 0 rgba(255,255,255,0.08)',
+            }
+          : undefined
+      }
+      className={`group relative overflow-hidden flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-2.5 rounded-xl border transition-colors ${
         isCurrent
           ? isActiveOffline
-            ? 'bg-emerald-500/15 border-emerald-400/60'
-            : `${rowNeon.surfaceTint} border-white/50`
-          : `${rowNeon.surfaceTint} ${rowNeon.borderClass}`
+            ? 'bg-emerald-500/12 border-emerald-400/45'
+            : 'bg-[#19122B]/95 border-[#A78BFA]/50'
+          : 'bg-[#0F0B19]/85 hover:bg-[#171128]/90 border-white/[0.06] hover:border-[#A78BFA]/35'
       }`}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-2 left-0 w-[3.5px] rounded-r-full"
-        style={{
-          background: isActiveOffline
-            ? 'linear-gradient(180deg, #00F5A0, #10B981)'
-            : rowNeon.sideBarGradient,
-          boxShadow: `0 0 10px ${isActiveOffline ? '#00F5A0' : rowNeon.hex}`,
-        }}
-      />
       {typeof index === 'number' && (
-        <span
-          className="w-6 text-center font-retro-neon text-xs font-bold shrink-0"
-          style={{ color: rowNeon.hexSecondary }}
-        >
+        <span className="hidden sm:inline-block w-6 text-center font-mono-tabular text-xs text-[#9E94B8] shrink-0">
           {index + 1}
         </span>
       )}
@@ -908,6 +867,7 @@ export const TrackRow = React.memo(function TrackRow({
             src={track.thumbnail}
             alt={track.title}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="w-full h-full object-cover"
@@ -1011,7 +971,7 @@ export const TrackRow = React.memo(function TrackRow({
         <button
           type="button"
           onClick={() => toggleFavourite(track)}
-          className={`min-h-[40px] min-w-[38px] sm:min-w-[40px] flex items-center justify-center rounded-lg transition-colors ${
+          className={`min-h-[38px] min-w-[32px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center rounded-lg transition-colors ${
             fav ? 'text-rose-400 hover:bg-rose-500/10' : 'text-slate-400 hover:text-white hover:bg-white/5'
           }`}
           aria-label={fav ? 'Remove from favourites' : 'Save to favourites'}
@@ -1048,7 +1008,7 @@ export const TrackRow = React.memo(function TrackRow({
             type="button"
             disabled={isDownloading}
             onClick={() => void saveOnlineTrack(track, true)}
-            className={`min-h-[40px] min-w-[38px] sm:min-w-[40px] px-1.5 flex items-center justify-center gap-1 rounded-lg transition-colors ${
+            className={`min-h-[38px] min-w-[32px] sm:min-h-[40px] sm:min-w-[40px] px-1 sm:px-1.5 flex items-center justify-center gap-1 rounded-lg transition-colors ${
               isDownloading
                 ? 'bg-emerald-500/15 text-emerald-300'
                 : savedOffline
@@ -1101,7 +1061,7 @@ export const TrackRow = React.memo(function TrackRow({
           aria-label={`More actions for ${track.title}`}
           aria-expanded={menuOpen}
           aria-haspopup="menu"
-          className={`min-h-[40px] min-w-[38px] sm:min-w-[40px] flex items-center justify-center rounded-lg transition-colors ${
+          className={`min-h-[38px] min-w-[32px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center rounded-lg transition-colors ${
             menuOpen ? 'text-white bg-white/10' : 'text-slate-400 hover:text-white hover:bg-white/5'
           }`}
         >

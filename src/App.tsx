@@ -7,11 +7,15 @@ import {
   Library,
   ListMusic,
   Mic2,
+  Plus,
   Search,
   Sparkles,
   WifiOff,
+  X,
 } from 'lucide-react';
+import { resolvePlaylistCover } from './constants/playlistCovers';
 import { AppSplashIntro } from './components/AppSplashIntro';
+import { AuthButton } from './components/AuthButton';
 import { DownloadProgressTray } from './components/DownloadProgressTray';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflinePersistentPlayer } from './components/OfflinePersistentPlayer';
@@ -19,6 +23,7 @@ import { PersistentPlayer } from './components/PersistentPlayer';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { VibraLogo } from './components/VibraLogo';
 import { isJioKeypadDevice, JioKeypadShell } from './components/JioKeypadShell';
+import { useAuth } from './context/AuthContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import {
@@ -105,54 +110,102 @@ const NAV_ITEMS: Array<{
     id: 'home',
     label: 'Home',
     icon: Home,
-    activeDesktop: 'bg-gradient-to-r from-[#FF2E97]/25 via-[#A855F7]/15 to-transparent text-white border border-[#FF2E97]/55 shadow-[0_0_16px_-6px_rgba(255,46,151,0.7)]',
-    activeIcon: 'text-[#FF85C0]',
-    activeMobile: 'text-[#FF85C0]',
-    mobileBar: 'bg-gradient-to-r from-[#FF2E97] to-[#FFBE0B] shadow-[0_2px_12px_rgba(255,46,151,0.9)]',
+    activeDesktop:
+      'bg-[#9D7AFF]/14 text-white border border-[#A78BFA]/35 shadow-[0_0_20px_-10px_rgba(157,122,255,0.65)]',
+    activeIcon: 'text-[#C4B5FD]',
+    activeMobile: 'text-[#C4B5FD]',
+    mobileBar: 'bg-gradient-to-r from-[#9D7AFF] to-[#F2B8A2] shadow-[0_2px_10px_rgba(157,122,255,0.7)]',
   },
   {
     id: 'explore',
     label: 'Explore',
     icon: Compass,
-    activeDesktop: 'bg-gradient-to-r from-[#00F5FF]/22 via-[#00F5A0]/12 to-transparent text-white border border-[#00F5FF]/55 shadow-[0_0_16px_-6px_rgba(0,245,255,0.65)]',
-    activeIcon: 'text-[#67E8F9]',
-    activeMobile: 'text-[#67E8F9]',
-    mobileBar: 'bg-gradient-to-r from-[#00F5FF] to-[#00F5A0] shadow-[0_2px_12px_rgba(0,245,255,0.9)]',
+    activeDesktop:
+      'bg-[#9D7AFF]/14 text-white border border-[#A78BFA]/35 shadow-[0_0_20px_-10px_rgba(157,122,255,0.65)]',
+    activeIcon: 'text-[#C4B5FD]',
+    activeMobile: 'text-[#C4B5FD]',
+    mobileBar: 'bg-gradient-to-r from-[#9D7AFF] to-[#F2B8A2] shadow-[0_2px_10px_rgba(157,122,255,0.7)]',
   },
   {
     id: 'search',
     label: 'Search',
     icon: Search,
-    activeDesktop: 'bg-gradient-to-r from-[#A855F7]/26 via-[#FF2E97]/12 to-transparent text-white border border-[#C084FC]/55 shadow-[0_0_16px_-6px_rgba(192,132,252,0.7)]',
-    activeIcon: 'text-[#E879F9]',
-    activeMobile: 'text-[#E879F9]',
-    mobileBar: 'bg-gradient-to-r from-[#A855F7] to-[#FF2E97] shadow-[0_2px_12px_rgba(192,132,252,0.9)]',
+    activeDesktop:
+      'bg-[#9D7AFF]/14 text-white border border-[#A78BFA]/35 shadow-[0_0_20px_-10px_rgba(157,122,255,0.65)]',
+    activeIcon: 'text-[#C4B5FD]',
+    activeMobile: 'text-[#C4B5FD]',
+    mobileBar: 'bg-gradient-to-r from-[#9D7AFF] to-[#F2B8A2] shadow-[0_2px_10px_rgba(157,122,255,0.7)]',
   },
   {
     id: 'library',
     label: 'Library',
     icon: Library,
-    activeDesktop: 'bg-gradient-to-r from-[#00F5A0]/22 via-[#00D4FF]/12 to-transparent text-white border border-[#00F5A0]/50 shadow-[0_0_16px_-6px_rgba(0,245,160,0.65)]',
-    activeIcon: 'text-[#6EE7B7]',
-    activeMobile: 'text-[#6EE7B7]',
-    mobileBar: 'bg-gradient-to-r from-[#00F5A0] to-[#00D4FF] shadow-[0_2px_12px_rgba(0,245,160,0.9)]',
+    activeDesktop:
+      'bg-[#9D7AFF]/14 text-white border border-[#A78BFA]/35 shadow-[0_0_20px_-10px_rgba(157,122,255,0.65)]',
+    activeIcon: 'text-[#C4B5FD]',
+    activeMobile: 'text-[#C4B5FD]',
+    mobileBar: 'bg-gradient-to-r from-[#9D7AFF] to-[#F2B8A2] shadow-[0_2px_10px_rgba(157,122,255,0.7)]',
   },
   {
     id: 'favourites',
     label: 'Favourites',
     icon: Heart,
-    activeDesktop: 'bg-gradient-to-r from-[#FF5400]/24 via-[#FF2E97]/16 to-transparent text-white border border-[#FF7A18]/55 shadow-[0_0_16px_-6px_rgba(255,84,0,0.7)]',
-    activeIcon: 'text-[#FF9E64]',
-    activeMobile: 'text-[#FF9E64]',
-    mobileBar: 'bg-gradient-to-r from-[#FF5400] to-[#FF2E97] shadow-[0_2px_12px_rgba(255,84,0,0.9)]',
+    activeDesktop:
+      'bg-[#9D7AFF]/14 text-white border border-[#A78BFA]/35 shadow-[0_0_20px_-10px_rgba(157,122,255,0.65)]',
+    activeIcon: 'text-[#F2B8A2]',
+    activeMobile: 'text-[#F2B8A2]',
+    mobileBar: 'bg-gradient-to-r from-[#9D7AFF] to-[#F2B8A2] shadow-[0_2px_10px_rgba(157,122,255,0.7)]',
   },
 ];
 
+function AcousticMenuButton({
+  isOpen,
+  onClick,
+  ariaLabel,
+  className = '',
+}: {
+  isOpen: boolean;
+  onClick: () => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      aria-expanded={isOpen}
+      title={isOpen ? 'Close menu' : 'Open menu'}
+      className={`group relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/[0.045] hover:bg-[#9D7AFF]/18 border border-white/[0.09] hover:border-[#A78BFA]/50 flex items-center justify-center shrink-0 transition-all active:scale-95 ${
+        isOpen ? 'bg-[#9D7AFF]/16 border-[#A78BFA]/45 shadow-[0_0_16px_-6px_rgba(157,122,255,0.8)]' : ''
+      } ${className}`}
+    >
+      <span className="flex flex-col items-start justify-center gap-[3.5px] sm:gap-[4px] w-[15px] sm:w-[17px]" aria-hidden="true">
+        <span
+          className={`h-[2px] rounded-full bg-gradient-to-r from-[#C4B5FD] to-[#9D7AFF] transition-all duration-200 ${
+            isOpen ? 'w-[15px] sm:w-[17px] translate-y-[5.5px] sm:translate-y-[6px] rotate-45' : 'w-[15px] sm:w-[17px] group-hover:w-[12px]'
+          }`}
+        />
+        <span
+          className={`h-[2px] rounded-full bg-gradient-to-r from-[#F2B8A2] to-[#C4B5FD] transition-all duration-200 ${
+            isOpen ? 'w-0 opacity-0' : 'w-[10px] sm:w-[11px] group-hover:w-[15px] sm:group-hover:w-[17px]'
+          }`}
+        />
+        <span
+          className={`h-[2px] rounded-full bg-gradient-to-r from-[#9D7AFF] to-[#E4B4FF] transition-all duration-200 ${
+            isOpen ? 'w-[15px] sm:w-[17px] -translate-y-[5.5px] sm:-translate-y-[6px] -rotate-45' : 'w-[12px] sm:w-[14px] group-hover:w-[9px]'
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
+
 function VibraShell() {
+  const { user } = useAuth();
   const { playlists, favourites, toast } = useLibrary();
   const {
     currentTrack,
-    playTrack,
     togglePlay,
     nextTrack,
     prevTrack,
@@ -186,6 +239,9 @@ function VibraShell() {
   const [previousNonArtistTab, setPreviousNonArtistTab] = useState<NavTab>('home');
   const [selectedArtist, setSelectedArtist] = useState<SelectedArtistTarget | null>(null);
   const [requestedLibrarySection, setRequestedLibrarySection] = useState<LibrarySectionTab | null>(null);
+  const [requestedPlaylistId, setRequestedPlaylistId] = useState<string | null>(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
   const [pendingSearchQuery, setPendingSearchQuery] = useState<string | undefined>(undefined);
   const [playlistModalTrack, setPlaylistModalTrack] = useState<Track | null>(null);
@@ -388,6 +444,10 @@ function VibraShell() {
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (isMobileMenuOpen) {
+          setIsMobileMenuOpen(false);
+          return;
+        }
         if (offlinePlaylistModalTrack) {
           setOfflinePlaylistModalTrack(null);
           return;
@@ -495,6 +555,7 @@ function VibraShell() {
     offlineTrack,
     isOfflineExpanded,
     isOfflineQueueOpen,
+    isMobileMenuOpen,
     offlinePlaylistModalTrack,
     toggleOfflinePlay,
     nextOfflineTrack,
@@ -558,29 +619,57 @@ function VibraShell() {
     }
   };
 
+  const handleOpenPlaylistFromMenu = (playlistId: string) => {
+    setRequestedLibrarySection('playlists');
+    setRequestedPlaylistId(playlistId);
+    setActiveTab('library');
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleOpenPlaylistsManager = () => {
+    setRequestedLibrarySection('playlists');
+    setActiveTab('library');
+    setIsMobileMenuOpen(false);
+  };
+
   return (
     <ArtistNavigationProvider value={artistNavValue}>
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-transparent text-[#F4F5F8] flex">
+    <div
+      data-sidebar-collapsed={isSidebarCollapsed ? 'true' : 'false'}
+      className="vibra-shell min-h-screen w-full max-w-full overflow-x-clip bg-transparent text-[#F4F5F8] flex"
+    >
       {/* Aesthetic App Opening Splash Animation */}
       <AppSplashIntro forceTriggerCount={splashTriggerCount} />
 
       {/* Tablet Navigation Rail (md: 768px–1023px) & Laptop/Desktop Studio Sidebar (lg: 1024px+) */}
-      <aside className="hidden md:flex md:flex-col md:w-[76px] lg:w-56 xl:w-64 md:fixed md:inset-y-0 md:left-0 bg-gradient-to-b from-[#130826]/95 via-[#0E071D]/96 to-[#091221]/95 backdrop-blur-xl border-r border-[#FF2E97]/25 z-30 transition-all shadow-[4px_0_32px_-12px_rgba(255,46,151,0.35)]">
-        <button
-          type="button"
-          onClick={handleBrandLogoClick}
-          title="VIBRA — Click on Home to replay intro animation"
-          className="h-14 lg:h-16 px-2 lg:px-6 flex items-center justify-center lg:justify-start gap-3 border-b border-white/[0.08] hover:bg-white/[0.03] transition-colors"
-          aria-label="Go to Home"
-        >
-          <VibraLogo size="md" />
-          <span className="hidden lg:inline font-retro-neon text-xl tracking-wider whitespace-nowrap text-gradient-vibe">
-            VIBRA
-          </span>
-        </button>
+      <aside
+        className={`hidden md:flex md:flex-col md:w-[76px] lg:w-60 xl:w-64 md:fixed md:inset-y-0 md:left-0 bg-[#080510]/96 backdrop-blur-xl border-r border-white/[0.06] z-30 transition-transform duration-250 ease-out ${
+          isSidebarCollapsed ? 'md:-translate-x-full md:pointer-events-none' : 'md:translate-x-0'
+        }`}
+      >
+        <div className="h-14 lg:h-16 px-2 lg:px-4 flex items-center justify-center lg:justify-between gap-2 border-b border-white/[0.05] shrink-0">
+          <button
+            type="button"
+            onClick={handleBrandLogoClick}
+            title="VIBRA — Click on Home to replay intro animation"
+            className="flex items-center gap-2.5 hover:opacity-90 transition-opacity min-w-0"
+            aria-label="Go to Home"
+          >
+            <VibraLogo size="md" />
+            <span className="hidden lg:inline font-display font-bold text-[16px] tracking-[0.2em] whitespace-nowrap text-gradient-vibe">
+              VIBRA
+            </span>
+          </button>
+          <AcousticMenuButton
+            isOpen={!isSidebarCollapsed}
+            onClick={() => setIsSidebarCollapsed(true)}
+            ariaLabel="Collapse menu sidebar"
+            className="hidden lg:flex"
+          />
+        </div>
 
-        <nav className="p-2 lg:p-3 space-y-1.5" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => {
+        <nav className="p-2 lg:px-3.5 lg:py-4 space-y-1.5 shrink-0" aria-label="Primary navigation">
+          {NAV_ITEMS.filter((item) => item.id === 'home' || item.id === 'explore' || item.id === 'search').map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
@@ -589,129 +678,461 @@ function VibraShell() {
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 title={item.label}
-                className={`w-full py-2.5 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-0 text-xs lg:text-sm font-semibold transition-all whitespace-nowrap ${
+                className={`relative w-full py-2 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-2xl flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3.5 text-xs lg:text-[14px] font-medium transition-all whitespace-nowrap ${
                   active
-                    ? item.activeDesktop
-                    : 'text-slate-300/80 hover:text-white hover:bg-white/[0.06] border border-transparent'
+                    ? 'bg-gradient-to-r from-[#2D184E]/80 via-[#1E1235]/85 to-[#140D24]/70 border border-[#C084FC]/45 text-white shadow-[0_0_24px_-10px_rgba(192,132,252,0.85),inset_0_1px_0_rgba(255,255,255,0.09)]'
+                    : 'border border-transparent text-[#A59BC0] hover:text-white hover:bg-white/[0.04]'
                 }`}
               >
-                <span className="flex flex-col lg:flex-row items-center gap-1 lg:gap-3">
-                  <Icon className={`w-4 h-4 ${active ? item.activeIcon : ''}`} />
-                  <span className="text-[10px] lg:text-sm">{item.label}</span>
-                </span>
-                {item.id === 'favourites' && favourites.length > 0 && (
-                  <span className="hidden lg:inline font-mono-tabular text-xs text-[#FF9E64]">
-                    {favourites.length}
-                  </span>
-                )}
+                <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-[#E879F9] drop-shadow-[0_0_8px_rgba(232,121,249,0.65)]' : ''}`} />
+                <span className="text-[10px] lg:text-[14px]">{item.label}</span>
               </button>
             );
           })}
 
-          <button
-            type="button"
-            onClick={() => openArtistPage(selectedArtist?.name || 'Arijit Singh')}
-            title="Popular Singers & Categorized Catalogs"
-            className={`w-full py-2.5 lg:py-0 lg:h-11 px-1.5 lg:px-3.5 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-0 text-xs lg:text-sm font-semibold transition-all whitespace-nowrap ${
-              activeTab === 'artist'
-                ? 'bg-gradient-to-r from-[#FFBE0B]/25 via-[#FF5400]/14 to-transparent text-white border border-[#FFBE0B]/55 shadow-[0_0_16px_-6px_rgba(255,190,11,0.7)]'
-                : 'text-slate-300/80 hover:text-white hover:bg-white/[0.06] border border-transparent'
-            }`}
-          >
-            <span className="flex flex-col lg:flex-row items-center gap-1 lg:gap-3">
-              <Mic2 className={`w-4 h-4 ${activeTab === 'artist' ? 'text-[#FFE066]' : ''}`} />
-              <span className="text-[10px] lg:text-sm">Singers</span>
-            </span>
-          </button>
-        </nav>
-
-        {/* Desktop Sidebar Playlists (lg: 1024px+) */}
-        <div className="hidden lg:flex lg:flex-col mt-4 px-4 pt-4 border-t border-white/[0.08] flex-1 overflow-y-auto pb-28">
-          <div className="flex items-center justify-between px-2 mb-2">
-            <span className="text-xs font-bold text-[#E879F9]">Your Playlists</span>
+          {/* Compact tablet-only icons for Library, Favourites & Singers */}
+          <div className="lg:hidden space-y-1 pt-2 border-t border-white/[0.06]">
+            {NAV_ITEMS.filter((item) => item.id === 'library' || item.id === 'favourites').map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  title={item.label}
+                  className={`w-full py-2 px-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-all ${
+                    active
+                      ? 'bg-[#2D184E]/80 border border-[#C084FC]/45 text-white'
+                      : 'border border-transparent text-[#A59BC0] hover:text-white hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-[#E879F9]' : ''}`} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
             <button
               type="button"
-              onClick={() => setActiveTab('library')}
-              className="text-xs font-semibold text-[#7EF9FF] hover:text-white transition-colors"
+              onClick={() => openArtistPage(selectedArtist?.name || 'Arijit Singh')}
+              title="Singers"
+              className={`w-full py-2 px-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-all ${
+                activeTab === 'artist'
+                  ? 'bg-[#2D184E]/80 border border-[#C084FC]/45 text-white'
+                  : 'border border-transparent text-[#A59BC0] hover:text-white hover:bg-white/[0.04]'
+              }`}
             >
-              Manage
+              <Mic2 className={`w-[18px] h-[18px] shrink-0 ${activeTab === 'artist' ? 'text-[#E879F9]' : ''}`} />
+              <span>Singers</span>
+            </button>
+          </div>
+        </nav>
+
+        {/* Desktop Sidebar "Your Library" Section with Glowing Square Tiles & Playlist Covers (lg: 1024px+) */}
+        <div className="hidden lg:flex lg:flex-col px-3.5 pt-3.5 border-t border-white/[0.06] flex-1 min-h-0 overflow-hidden">
+          <div className="flex items-center justify-between px-1.5 mb-2.5 shrink-0">
+            <span className="text-[12px] font-semibold tracking-[0.02em] text-[#D8D0EB]">
+              Your Library
+            </span>
+            <button
+              type="button"
+              onClick={handleOpenPlaylistsManager}
+              title="Create new playlist"
+              className="px-2 py-1 rounded-lg hover:bg-white/[0.06] text-[12px] font-medium text-[#C4B5FD] hover:text-white inline-flex items-center gap-1 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New</span>
             </button>
           </div>
 
-          {playlists.length === 0 ? (
-            <p className="px-2 py-2 text-xs text-slate-500">
-              Create playlists in your Library to access them here.
-            </p>
-          ) : (
-            <div className="space-y-1">
-              {playlists.map((pl) => (
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-3 space-y-1.5">
+            {/* Pinned Liked Songs Tile */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('favourites')}
+              className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left transition-all border ${
+                activeTab === 'favourites'
+                  ? 'bg-gradient-to-r from-[#2D184E]/75 to-[#160F28]/60 border-[#C084FC]/40 text-white shadow-[0_0_20px_-10px_rgba(192,132,252,0.7)]'
+                  : 'border-transparent hover:bg-white/[0.045] text-[#EFEAF8]'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6D28D9] via-[#7E22CE] to-[#A855F7] shadow-[0_0_18px_-4px_rgba(168,85,247,0.75)] flex items-center justify-center shrink-0">
+                <Heart className="w-[18px] h-[18px] text-[#F5E1FF]" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold truncate leading-tight">Liked Songs</p>
+                <p className="text-[11px] text-[#9A8FB6] font-mono-tabular leading-tight mt-0.5">
+                  {favourites.length} {favourites.length === 1 ? 'track' : 'tracks'}
+                </p>
+              </div>
+            </button>
+
+            {/* Pinned My Music / Library Tile */}
+            <button
+              type="button"
+              onClick={() => {
+                setRequestedLibrarySection('mymusic');
+                setActiveTab('library');
+              }}
+              className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left transition-all border ${
+                activeTab === 'library' && requestedLibrarySection !== 'playlists'
+                  ? 'bg-gradient-to-r from-[#1A2932]/75 to-[#111924]/60 border-[#6EE7B7]/35 text-white'
+                  : 'border-transparent hover:bg-white/[0.045] text-[#EFEAF8]'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0F766E]/90 via-[#1E3A5F] to-[#312E81] shadow-[0_0_16px_-5px_rgba(52,211,153,0.45)] flex items-center justify-center shrink-0">
+                <Library className="w-[18px] h-[18px] text-[#CCFBF1]" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold truncate leading-tight">My Library</p>
+                <p className="text-[11px] text-[#9A8FB6] font-mono-tabular leading-tight mt-0.5">
+                  {offlineTracks.length} {offlineTracks.length === 1 ? 'offline song' : 'offline songs'}
+                </p>
+              </div>
+            </button>
+
+            {/* Pinned Singers Tile */}
+            <button
+              type="button"
+              onClick={() => openArtistPage(selectedArtist?.name || 'Arijit Singh')}
+              className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left transition-all border ${
+                activeTab === 'artist'
+                  ? 'bg-gradient-to-r from-[#3B1B4A]/75 to-[#1A102B]/60 border-[#F2B8A2]/40 text-white'
+                  : 'border-transparent hover:bg-white/[0.045] text-[#EFEAF8]'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#9D4EDD]/85 via-[#C084FC]/70 to-[#F2B8A2]/80 shadow-[0_0_16px_-5px_rgba(242,184,162,0.45)] flex items-center justify-center shrink-0">
+                <Mic2 className="w-[18px] h-[18px] text-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold truncate leading-tight">Singers</p>
+                <p className="text-[11px] text-[#9A8FB6] leading-tight mt-0.5">
+                  Artist collections
+                </p>
+              </div>
+            </button>
+
+            {/* Divider before custom playlists */}
+            {playlists.length > 0 && (
+              <div className="pt-2.5 pb-1 px-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#7E7499]">
+                  Playlists
+                </span>
+              </div>
+            )}
+
+            {playlists.length === 0 ? (
+              <div className="mx-1 mt-2 rounded-xl bg-white/[0.025] border border-white/[0.05] p-3 flex items-center justify-between gap-2">
+                <p className="text-[11px] text-[#8E84A8] leading-snug">
+                  {user ? 'No playlists yet' : 'Sign in to sync'}
+                </p>
                 <button
-                  key={pl.id}
                   type="button"
-                  onClick={() => {
-                    if (pl.tracks.length > 0) {
-                      playTrack(pl.tracks[0], pl.tracks);
-                    } else {
-                      setActiveTab('library');
-                    }
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-left text-xs text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
+                  onClick={handleOpenPlaylistsManager}
+                  className="text-[11px] font-semibold text-[#C4B5FD] hover:text-white shrink-0 transition-colors"
                 >
-                  <ListMusic className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                  <span className="truncate flex-1">{pl.name}</span>
-                  <span className="font-mono-tabular text-[11px] text-slate-500">
-                    {pl.tracks.length}
-                  </span>
+                  Create
                 </button>
-              ))}
-            </div>
-          )}
+              </div>
+            ) : (
+              playlists.map((pl) => {
+                const coverSrc = resolvePlaylistCover(pl);
+                const isSelected = activeTab === 'library' && requestedPlaylistId === pl.id;
+                return (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() => handleOpenPlaylistFromMenu(pl.id)}
+                    className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left transition-all border ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-[#2D184E]/75 to-[#160F28]/60 border-[#C084FC]/40 text-white'
+                        : 'border-transparent text-[#DDD5EC] hover:text-white hover:bg-white/[0.045]'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-[#1A132D] border border-white/[0.08] overflow-hidden shrink-0 flex items-center justify-center text-[#C4B5FD]">
+                      {coverSrc ? (
+                        <img
+                          src={coverSrc}
+                          alt={pl.name}
+                          referrerPolicy="no-referrer"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <ListMusic className="w-4.5 h-4.5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-medium truncate leading-tight">{pl.name}</p>
+                      <p className="text-[11px] text-[#9A8FB6] font-mono-tabular leading-tight mt-0.5">
+                        {pl.tracks.length} {pl.tracks.length === 1 ? 'track' : 'tracks'}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Desktop Sidebar Google Account / Cloud Sync Footer — pinned cleanly to the bottom */}
+        <div className="hidden lg:block p-3 border-t border-white/[0.06] bg-[#080510] mt-auto shrink-0">
+          <AuthButton variant="sidebar" />
         </div>
       </aside>
 
+      {/* Mobile Slide-In Full Menu Drawer (< 768px) */}
+      {isMobileMenuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
+          <div
+            className="absolute inset-0 bg-[#040208]/78"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-[82vw] max-w-[308px] h-full bg-[#090612] border-r border-white/[0.08] flex flex-col pt-safe shadow-[18px_0_48px_rgba(0,0,0,0.85)]">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  handleBrandLogoClick();
+                }}
+                className="flex items-center gap-2.5"
+              >
+                <VibraLogo size="sm" />
+                <span className="font-display font-bold text-[15px] tracking-[0.18em] text-gradient-vibe">
+                  VIBRA
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="w-9 h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] flex items-center justify-center text-[#BEB4D6] hover:text-white"
+              >
+                <X className="w-4.5 h-4.5" />
+              </button>
+            </div>
+
+            {/* Primary Nav Pills */}
+            <div className="p-3 space-y-1 shrink-0">
+              {NAV_ITEMS.filter((i) => i.id === 'home' || i.id === 'explore' || i.id === 'search').map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full h-11 px-3.5 rounded-2xl flex items-center gap-3.5 text-[14px] font-medium transition-all ${
+                      active
+                        ? 'bg-gradient-to-r from-[#2D184E]/85 via-[#1E1235]/85 to-[#140D24]/70 border border-[#C084FC]/45 text-white shadow-[0_0_22px_-10px_rgba(192,132,252,0.8)]'
+                        : 'border border-transparent text-[#AFA5C8] hover:text-white hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-[#E879F9]' : ''}`} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Mobile Drawer "Your Library" Section with Glowing Square Tiles & Playlist Covers */}
+            <div className="flex-1 min-h-0 flex flex-col px-3 pt-3 border-t border-white/[0.06] overflow-hidden">
+              <div className="flex items-center justify-between px-1.5 mb-2 shrink-0">
+                <span className="text-[12px] font-semibold text-[#D8D0EB]">
+                  Your Library
+                </span>
+                <button
+                  type="button"
+                  onClick={handleOpenPlaylistsManager}
+                  className="px-2 py-1 rounded-lg text-[12px] font-medium text-[#C4B5FD] inline-flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New</span>
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-3 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('favourites');
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left border transition-colors ${
+                    activeTab === 'favourites'
+                      ? 'bg-[#2D184E]/75 border-[#C084FC]/40 text-white'
+                      : 'border-transparent text-[#EFEAF8] active:bg-white/[0.05]'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6D28D9] via-[#7E22CE] to-[#A855F7] flex items-center justify-center shrink-0">
+                    <Heart className="w-[18px] h-[18px] text-[#F5E1FF]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold truncate">Liked Songs</p>
+                    <p className="text-[11px] text-[#9A8FB6] font-mono-tabular">
+                      {favourites.length} {favourites.length === 1 ? 'track' : 'tracks'}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRequestedLibrarySection('mymusic');
+                    setActiveTab('library');
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="w-full p-2 rounded-2xl flex items-center gap-3 text-left text-[#EFEAF8] active:bg-white/[0.05] transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0F766E]/90 via-[#1E3A5F] to-[#312E81] flex items-center justify-center shrink-0">
+                    <Library className="w-[18px] h-[18px] text-[#CCFBF1]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold truncate">My Library</p>
+                    <p className="text-[11px] text-[#9A8FB6] font-mono-tabular">
+                      {offlineTracks.length} {offlineTracks.length === 1 ? 'offline song' : 'offline songs'}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    openArtistPage(selectedArtist?.name || 'Arijit Singh');
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="w-full p-2 rounded-2xl flex items-center gap-3 text-left text-[#EFEAF8] active:bg-white/[0.05] transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#9D4EDD]/85 via-[#C084FC]/70 to-[#F2B8A2]/80 flex items-center justify-center shrink-0">
+                    <Mic2 className="w-[18px] h-[18px] text-white" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold truncate">Singers</p>
+                    <p className="text-[11px] text-[#9A8FB6]">Artist collections</p>
+                  </div>
+                </button>
+
+                {playlists.length > 0 && (
+                  <div className="pt-2.5 pb-1 px-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#7E7499]">
+                      Playlists
+                    </span>
+                  </div>
+                )}
+
+                {playlists.map((pl) => {
+                  const coverSrc = resolvePlaylistCover(pl);
+                  return (
+                    <button
+                      key={pl.id}
+                      type="button"
+                      onClick={() => handleOpenPlaylistFromMenu(pl.id)}
+                      className="w-full p-2 rounded-2xl flex items-center gap-3 text-left text-[#DDD5EC] hover:text-white active:bg-[#9D7AFF]/16 transition-colors"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-[#1A132D] border border-white/[0.08] overflow-hidden shrink-0 flex items-center justify-center text-[#C4B5FD]">
+                        {coverSrc ? (
+                          <img
+                            src={coverSrc}
+                            alt={pl.name}
+                            referrerPolicy="no-referrer"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <ListMusic className="w-4.5 h-4.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-medium truncate">{pl.name}</p>
+                        <p className="text-[11px] text-[#9A8FB6] font-mono-tabular">
+                          {pl.tracks.length} {pl.tracks.length === 1 ? 'track' : 'tracks'}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mobile Drawer Google Account / Cloud Sync Card — pinned cleanly at bottom */}
+            <div className="p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-white/[0.06] bg-[#07050C] mt-auto shrink-0">
+              <AuthButton variant="sidebar" />
+            </div>
+          </aside>
+        </div>
+      )}
+
       {/* Main Content Shell */}
-      <div className="flex-1 md:pl-[76px] lg:pl-56 xl:pl-64 flex flex-col w-full max-w-full min-w-0 overflow-x-clip">
-        {/* Sticky Top Bar with Glowing Rainbow Hairline */}
-        <header className="sticky top-0 z-30 w-full max-w-full overflow-x-clip h-13 md:h-14 lg:h-16 px-2.5 sm:px-6 lg:px-8 bg-[#0D071E]/86 backdrop-blur-xl shadow-[0_10px_30px_-14px_rgba(255,46,151,0.38)] flex items-center justify-between gap-1.5 sm:gap-6">
+      <div
+        className={`flex-1 flex flex-col w-full max-w-full min-w-0 overflow-x-clip transition-[padding] duration-250 ease-out ${
+          isSidebarCollapsed ? 'md:pl-0' : 'md:pl-[76px] lg:pl-60 xl:pl-64'
+        }`}
+      >
+        {/* Sticky Top Bar with Whisper Luminous Hairline */}
+        <header className="sticky top-0 z-30 w-full max-w-full h-13 md:h-14 lg:h-16 px-2 sm:px-6 lg:px-8 pt-safe bg-[#07050C]/95 md:bg-[#07050C]/82 md:backdrop-blur-xl flex items-center justify-between gap-1.5 sm:gap-5">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] vibra-rainbow-bar opacity-80"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[1px] vibra-hairline-glow opacity-80"
           />
-          {/* Mobile Brand Mark */}
-          <button
-            type="button"
-            onClick={handleBrandLogoClick}
-            title="VIBRA"
-            className="md:hidden flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-transform"
-          >
-            <VibraLogo size="sm" />
-            <span className="font-retro-neon text-[15px] tracking-wider text-gradient-vibe">
-              VIBRA
-            </span>
-          </button>
+          {/* Left Header Cluster: Unique Menu Button + VIBRA Brand (Mobile always, Desktop when sidebar collapsed or tablet) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <AcousticMenuButton
+              isOpen={isMobileMenuOpen}
+              onClick={() => setIsMobileMenuOpen((v) => !v)}
+              ariaLabel="Open menu"
+              className="md:hidden"
+            />
+            <AcousticMenuButton
+              isOpen={!isSidebarCollapsed}
+              onClick={() => setIsSidebarCollapsed((v) => !v)}
+              ariaLabel={isSidebarCollapsed ? 'Open menu sidebar' : 'Collapse menu sidebar'}
+              className={isSidebarCollapsed ? 'hidden md:flex' : 'hidden md:flex lg:hidden'}
+            />
+            <button
+              type="button"
+              onClick={handleBrandLogoClick}
+              title="VIBRA — Tap on Home to replay intro"
+              className={`items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-transform ${
+                isSidebarCollapsed ? 'flex' : 'flex md:hidden'
+              }`}
+            >
+              <VibraLogo size="sm" />
+              <span className="font-display font-bold text-[13px] sm:text-[15px] tracking-[0.11em] sm:tracking-[0.14em] text-gradient-vibe">
+                VIBRA
+              </span>
+            </button>
+          </div>
 
           {/* Tablet & Desktop Quick Search Bar */}
           <form onSubmit={handleHeaderSearchSubmit} className="hidden md:flex flex-1 max-w-sm lg:max-w-md relative">
-            <Search className="w-4 h-4 text-[#7EF9FF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#A78BFA]/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={headerSearchInputRef}
               type="text"
               value={headerSearch}
               onChange={(e) => setHeaderSearch(e.target.value)}
-              placeholder="Search songs, artists, or music videos... ( / )"
-              className="w-full h-10 pl-10 pr-4 rounded-full bg-[#180D32]/90 border border-[#00F5FF]/35 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#FF2E97] focus:ring-2 focus:ring-[#FF2E97]/30 transition-all"
+              placeholder="Search songs, artists, or videos... ( / )"
+              className="w-full h-9.5 pl-10 pr-4 rounded-full bg-[#120D1E]/90 border border-white/[0.08] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#A78BFA]/55 focus:ring-2 focus:ring-[#9D7AFF]/20 transition-all"
             />
           </form>
 
-          {/* Primary Action */}
+          {/* Right Actions (Compact jewel pills on phones, full pills on tablet/laptop/PC) */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab('search')}
               aria-label="Open search"
-              className="md:hidden h-8 w-8 flex items-center justify-center rounded-lg text-[#7EF9FF] hover:text-white hover:bg-white/[0.08] shrink-0"
+              className="md:hidden h-7.5 w-7.5 flex items-center justify-center rounded-full text-[#CFC8DE] hover:text-white hover:bg-white/[0.06] shrink-0"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-3.5 h-3.5" />
             </button>
 
             <PWAInstallButton />
@@ -719,31 +1140,38 @@ function VibraShell() {
             <button
               type="button"
               onClick={() => openArtistPage(selectedArtist?.name || 'Arijit Singh')}
-              className={`h-8 sm:h-10 px-2 sm:px-3.5 rounded-full border text-[10.5px] sm:text-xs font-bold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95 ${
+              aria-label="Singers"
+              className={`h-7.5 px-2 sm:h-9 sm:px-3.5 rounded-full border text-[10px] sm:text-xs font-medium inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95 ${
                 activeTab === 'artist'
-                  ? 'bg-[#FFBE0B]/25 border-[#FFBE0B]/70 text-[#FFE066] shadow-[0_0_16px_-4px_rgba(255,190,11,0.75)]'
-                  : 'bg-[#180C32] hover:bg-[#24124A] border-[#00F5A0]/45 text-[#E8FFF6] hover:text-white shadow-[0_0_12px_-6px_rgba(0,245,160,0.65)]'
+                  ? 'bg-[#9D7AFF]/22 border-[#C084FC]/55 text-white shadow-[0_0_14px_-5px_rgba(192,132,252,0.75)]'
+                  : 'bg-[#120D1E]/95 hover:bg-[#1B142C] border-white/[0.1] hover:border-[#A78BFA]/40 text-[#E0D9EE] hover:text-white'
               }`}
             >
-              <Mic2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#00F5A0] shrink-0" />
-              <span>Singers</span>
+              <Mic2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#C4B5FD] shrink-0" />
+              <span className="hidden min-[380px]:inline">Singers</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('explore')}
-              className="h-8 sm:h-10 px-2.5 sm:px-4 rounded-full bg-gradient-to-r from-[#FF2E97] via-[#A855F7] to-[#00F5FF] hover:brightness-110 shadow-[0_0_20px_-4px_rgba(255,46,151,0.85)] text-white text-[10.5px] sm:text-xs font-extrabold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95"
+              aria-label="AI Studio"
+              className="h-7.5 px-2 sm:h-9 sm:px-4 rounded-full bg-gradient-to-r from-[#7C5CE0] to-[#B07CFF] hover:brightness-110 shadow-[0_0_18px_-5px_rgba(157,122,255,0.82)] text-white text-[10px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95"
             >
               <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span>AI Discovery</span>
+              <span className="sm:hidden">AI</span>
+              <span className="hidden sm:inline">AI Studio</span>
             </button>
+
+            <AuthButton variant="header" />
           </div>
         </header>
 
         {/* Scrollable Viewport */}
         <main
-          className={`flex-1 max-w-7xl w-full min-w-0 overflow-x-clip mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 ${
-            currentTrack || offlineTrack ? 'pb-40 md:pb-32' : 'pb-24 md:pb-12'
+          className={`flex-1 max-w-7xl w-full min-w-0 overflow-x-clip mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-6 ${
+            currentTrack || offlineTrack
+              ? 'pb-[calc(162px+env(safe-area-inset-bottom,0px))] md:pb-32'
+              : 'pb-[calc(76px+env(safe-area-inset-bottom,0px))] md:pb-12'
           }`}
         >
           {!isOnline && (
@@ -797,6 +1225,8 @@ function VibraShell() {
                 onNavigate={setActiveTab}
                 requestedSection={requestedLibrarySection}
                 onConsumeRequestedSection={() => setRequestedLibrarySection(null)}
+                requestedPlaylistId={requestedPlaylistId}
+                onConsumeRequestedPlaylistId={() => setRequestedPlaylistId(null)}
               />
             )}
             {activeTab === 'favourites' && (
@@ -820,11 +1250,11 @@ function VibraShell() {
       {/* Mobile Fixed Bottom Navigation Bar (< 768px) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[56px] pb-safe bg-[#0C071E]/95 backdrop-blur-2xl shadow-[0_-10px_30px_-14px_rgba(255,46,151,0.45)] grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[56px] pb-safe bg-[#090612]/98 grid grid-cols-5 items-stretch"
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] vibra-rainbow-bar opacity-75"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1px] vibra-hairline-glow opacity-80"
         />
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -834,7 +1264,7 @@ function VibraShell() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
+              className={`relative h-[56px] flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
                 active ? item.activeMobile : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -882,7 +1312,7 @@ function VibraShell() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-15 md:top-18 right-3.5 sm:right-4 z-50 px-4 py-2.5 rounded-xl bg-[#181B26] border border-white/15 text-xs font-medium text-white shadow-2xl max-w-[calc(100vw-2rem)] sm:max-w-md break-words"
+          className="fixed top-[calc(3.75rem+env(safe-area-inset-top,0px))] md:top-18 right-3 sm:right-4 z-50 px-4 py-2.5 rounded-xl bg-[#140F24] border border-[#A78BFA]/30 text-xs font-medium text-white shadow-2xl max-w-[calc(100vw-1.5rem)] sm:max-w-md break-words"
         >
           {toast.text}
         </div>

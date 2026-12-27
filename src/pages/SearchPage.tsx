@@ -174,11 +174,11 @@ export function SearchPage({
 
   return (
     <div className="space-y-8 pb-8">
-      <div className="space-y-2">
-        <h1 className="font-festival text-2xl sm:text-3xl font-extrabold tracking-tight text-gradient-aurora">
+      <div className="space-y-1.5">
+        <h1 className="font-editorial text-2xl sm:text-3xl font-bold tracking-tight text-white">
           Search Music &amp; Videos
         </h1>
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-slate-400">
           Search by song title, artist, album, or keywords directly on YouTube.
         </p>
       </div>
@@ -198,7 +198,7 @@ export function SearchPage({
                 setShowSuggestions(true);
               }}
               placeholder="Search songs, artists, albums, or music videos..."
-              className="w-full h-13 pl-12 pr-11 rounded-2xl bg-[#160B2B] border border-[#00F5FF]/40 text-sm sm:text-base text-white placeholder:text-slate-400 focus:outline-none focus:border-[#FF2E97] focus:ring-2 focus:ring-[#FF2E97]/30 transition-all"
+              className="w-full h-13 pl-12 pr-11 rounded-2xl bg-[#0F0B19] border border-white/[0.1] text-sm sm:text-base text-white placeholder:text-slate-500 focus:outline-none focus:border-[#9D7AFF]/65 focus:ring-2 focus:ring-[#9D7AFF]/20 transition-all"
             />
             {query && (
               <button
@@ -222,7 +222,7 @@ export function SearchPage({
           <button
             type="submit"
             disabled={!query.trim() || loading}
-            className="h-13 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-[#FF2E97] via-[#A855F7] to-[#00F5FF] hover:brightness-110 disabled:opacity-45 text-white text-sm font-extrabold whitespace-nowrap shrink-0 shadow-[0_0_20px_-4px_rgba(255,46,151,0.8)] transition-all active:scale-95"
+            className="h-13 px-5 sm:px-6 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#B084FC] hover:brightness-110 disabled:opacity-45 text-white text-sm font-semibold whitespace-nowrap shrink-0 shadow-[0_0_24px_-6px_rgba(157,122,255,0.65)] transition-all active:scale-95"
           >
             Search
           </button>
@@ -248,13 +248,13 @@ export function SearchPage({
 
       {/* Songs vs Videos Tabs */}
       <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-3">
-        <div className="flex items-center gap-1 p-1 rounded-full bg-[#160B2B] border border-[#C084FC]/35">
+        <div className="flex items-center gap-1 p-1 rounded-full bg-[#0F0B19] border border-white/[0.09]">
           <button
             type="button"
             onClick={() => handleTabSwitch('songs')}
-            className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-all ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all ${
               activeTab === 'songs'
-                ? 'bg-gradient-to-r from-[#FF2E97] to-[#FFBE0B] text-white shadow-[0_0_14px_-2px_rgba(255,46,151,0.8)]'
+                ? 'bg-gradient-to-r from-[#8B5CF6] to-[#B084FC] text-white shadow-[0_0_16px_-4px_rgba(157,122,255,0.6)]'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
@@ -264,9 +264,9 @@ export function SearchPage({
           <button
             type="button"
             onClick={() => handleTabSwitch('videos')}
-            className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-all ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all ${
               activeTab === 'videos'
-                ? 'bg-gradient-to-r from-[#00F5FF] to-[#A855F7] text-[#051018] shadow-[0_0_14px_-2px_rgba(0,245,255,0.8)]'
+                ? 'bg-gradient-to-r from-[#8B5CF6] to-[#B084FC] text-white shadow-[0_0_16px_-4px_rgba(157,122,255,0.6)]'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
@@ -362,7 +362,7 @@ export function SearchPage({
 
           <div className="space-y-3">
             <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#7A90FF]" />
+              <TrendingUp className="w-4 h-4 text-[#C4B5FD]" />
               <span>Trending Searches</span>
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -371,9 +371,9 @@ export function SearchPage({
                   key={kw}
                   type="button"
                   onClick={() => executeSearch(kw, activeTab)}
-                  className="px-3.5 py-3 rounded-xl bg-[#11131A] hover:bg-[#181B26] border border-white/[0.06] text-left text-xs font-medium text-slate-200 hover:text-white flex items-center gap-2.5 transition-colors"
+                  className="px-3.5 py-3 rounded-xl bg-[#0F0B19] hover:bg-[#161028] border border-white/[0.07] hover:border-[#9D7AFF]/35 text-left text-xs font-medium text-slate-200 hover:text-white flex items-center gap-2.5 transition-colors"
                 >
-                  <Search className="w-3.5 h-3.5 text-[#7A90FF] shrink-0" />
+                  <Search className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
                   <span className="truncate">{kw}</span>
                 </button>
               ))}

@@ -7,8 +7,8 @@ import { TrackCard, TrackCardSkeleton } from '../components/TrackCard';
 import {
   DISCOVERY_CATEGORIES,
   HERO_BANNER_IMAGE,
-  INDIA_HERO_VIBE_IMAGE,
   INDIA_LANGUAGE_OPTIONS,
+  NOCTURNE_HERO_IMAGE,
   REGION_OPTIONS,
 } from '../constants/categories';
 import { FEATURED_ARTISTS } from '../constants/featuredArtists';
@@ -18,7 +18,6 @@ import { usePlayer } from '../context/PlayerContext';
 import { ApiError, fetchCategoryTracks, prewarmTrackBatch } from '../services/api';
 import type { CategoryId, IndiaLanguageFilter, NavTab, Track } from '../types/music';
 import { formatRelativeTime, getTimeGreeting } from '../utils/format';
-import { NEON_CARD_THEMES } from '../utils/neonThemes';
 
 interface HomePageProps {
   onAddToPlaylist: (track: Track) => void;
@@ -39,80 +38,19 @@ const INITIAL_CAT_STATE: Record<CategoryId, CategoryState> = {
   discover: { tracks: [], loading: true, error: null },
 };
 
-const HERO_PARTICLES = [
-  { left: '8%', bottom: '12%', size: 6, color: '#FF2E97', duration: '4.6s', delay: '0s' },
-  { left: '19%', bottom: '20%', size: 4, color: '#00F5FF', duration: '5.4s', delay: '1.1s' },
-  { left: '34%', bottom: '8%', size: 7, color: '#FFBE0B', duration: '4.2s', delay: '0.6s' },
-  { left: '48%', bottom: '16%', size: 5, color: '#00F5A0', duration: '5.8s', delay: '2s' },
-  { left: '61%', bottom: '10%', size: 6, color: '#C084FC', duration: '4.9s', delay: '0.3s' },
-  { left: '74%', bottom: '18%', size: 5, color: '#FF5400', duration: '5.2s', delay: '1.6s' },
-  { left: '86%', bottom: '14%', size: 7, color: '#00F5FF', duration: '4.4s', delay: '0.9s' },
-  { left: '93%', bottom: '24%', size: 4, color: '#FF2E97', duration: '6.1s', delay: '2.4s' },
+const AMBIENT_DUST = [
+  { left: '14%', bottom: '18%', size: 3.5, color: '#C4B5FD', duration: '6.8s', delay: '0s' },
+  { left: '38%', bottom: '12%', size: 3, color: '#F2B8A2', duration: '7.6s', delay: '1.4s' },
+  { left: '62%', bottom: '22%', size: 4, color: '#A78BFA', duration: '6.2s', delay: '0.7s' },
+  { left: '78%', bottom: '14%', size: 3, color: '#DDD6FE', duration: '7.2s', delay: '2.1s' },
+  { left: '89%', bottom: '26%', size: 3.5, color: '#F2B8A2', duration: '6.6s', delay: '1.1s' },
 ];
 
-const HERO_EQ_BARS = [
-  { color: '#FF2E97', dur: '0.78s', delay: '-0.1s', h: 68 },
-  { color: '#FF5400', dur: '0.92s', delay: '-0.4s', h: 90 },
-  { color: '#FFBE0B', dur: '0.68s', delay: '-0.25s', h: 74 },
-  { color: '#00F5A0', dur: '0.86s', delay: '-0.55s', h: 100 },
-  { color: '#00F5FF', dur: '0.72s', delay: '-0.15s', h: 82 },
-  { color: '#C084FC', dur: '0.95s', delay: '-0.65s', h: 60 },
-  { color: '#FF2E97', dur: '0.74s', delay: '-0.3s', h: 92 },
-  { color: '#FFBE0B', dur: '0.88s', delay: '-0.7s', h: 70 },
-  { color: '#00F5FF', dur: '0.65s', delay: '-0.2s', h: 96 },
-  { color: '#00F5A0', dur: '0.9s', delay: '-0.45s', h: 64 },
-  { color: '#C084FC', dur: '0.76s', delay: '-0.05s', h: 88 },
-  { color: '#FF5400', dur: '0.84s', delay: '-0.5s', h: 78 },
-  { color: '#FF2E97', dur: '0.7s', delay: '-0.35s', h: 98 },
-  { color: '#00F5FF', dur: '0.94s', delay: '-0.6s', h: 72 },
-  { color: '#FFBE0B', dur: '0.8s', delay: '-0.18s', h: 86 },
-  { color: '#00F5A0', dur: '0.66s', delay: '-0.42s', h: 94 },
-  { color: '#C084FC', dur: '0.85s', delay: '-0.28s', h: 66 },
-  { color: '#FF2E97', dur: '0.75s', delay: '-0.52s', h: 84 },
-];
-
-const CATEGORY_HEADING_STYLES: Record<
-  CategoryId,
-  {
-    textClass: string;
-    fontClass: string;
-    btnClass: string;
-    barClass: string;
-    tagline: string;
-  }
-> = {
-  trending: {
-    textClass: 'text-gradient-fire',
-    fontClass: 'font-festival',
-    btnClass:
-      'bg-gradient-to-r from-[#FF5400] to-[#FF2E97] hover:from-[#FF7A18] hover:to-[#FF55B8] text-white shadow-[0_0_16px_-4px_rgba(255,46,151,0.75)]',
-    barClass: 'from-[#FFBE0B] via-[#FF5400] to-[#FF2E97]',
-    tagline: 'Red-hot viral chartbusters',
-  },
-  energetic: {
-    textClass: 'text-gradient-aurora',
-    fontClass: 'font-retro-neon',
-    btnClass:
-      'bg-gradient-to-r from-[#00D4FF] to-[#00F5A0] hover:from-[#38EFFF] hover:to-[#34FBB8] text-[#05121A] shadow-[0_0_16px_-4px_rgba(0,245,255,0.75)]',
-    barClass: 'from-[#00F5FF] via-[#00F5A0] to-[#A855F7]',
-    tagline: 'High-voltage beats & gym bangers',
-  },
-  sad: {
-    textClass: 'text-[#E879F9] text-neon-violet',
-    fontClass: 'font-script-vibe',
-    btnClass:
-      'bg-gradient-to-r from-[#A855F7] to-[#EC4899] hover:from-[#B975FA] hover:to-[#F472B6] text-white shadow-[0_0_16px_-4px_rgba(192,132,252,0.75)]',
-    barClass: 'from-[#C084FC] via-[#E879F9] to-[#67E8F9]',
-    tagline: 'Midnight feels & soulful melodies',
-  },
-  discover: {
-    textClass: 'text-gradient-vibe',
-    fontClass: 'font-festival',
-    btnClass:
-      'bg-gradient-to-r from-[#FFBE0B] via-[#FF2E97] to-[#A855F7] text-white shadow-[0_0_16px_-4px_rgba(255,190,11,0.7)]',
-    barClass: 'from-[#00F5A0] via-[#FFBE0B] to-[#FF2E97]',
-    tagline: 'Fresh vibes handpicked for your mood',
-  },
+const CATEGORY_TAGLINES: Record<CategoryId, string> = {
+  trending: 'Most streamed chartbusters right now',
+  energetic: 'High-energy beats, hip-hop & gym mixes',
+  sad: 'Late-night melodies & acoustic ballads',
+  discover: 'Handpicked moods and fresh soundscapes',
 };
 
 export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
@@ -207,20 +145,13 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
     BR: 'Brazil',
   };
 
-  const langActiveStyles: Record<IndiaLanguageFilter, string> = {
-    all: 'bg-gradient-to-r from-[#FF2E97] via-[#A855F7] to-[#00F5FF] text-white shadow-[0_0_18px_-4px_rgba(255,46,151,0.9)] border-white/30',
-    hindi: 'bg-gradient-to-r from-[#FFBE0B] via-[#FF5400] to-[#FF2E97] text-white shadow-[0_0_18px_-4px_rgba(255,84,0,0.9)] border-white/30',
-    punjabi: 'bg-gradient-to-r from-[#00F5A0] via-[#00D4FF] to-[#0EA5E9] text-[#051018] shadow-[0_0_18px_-4px_rgba(0,245,160,0.9)] border-white/40',
-    mix: 'bg-gradient-to-r from-[#E879F9] via-[#A855F7] to-[#FF2E97] text-white shadow-[0_0_18px_-4px_rgba(232,121,249,0.9)] border-white/30',
-    english: 'bg-gradient-to-r from-[#00F5FF] via-[#6366F1] to-[#FF2E97] text-white shadow-[0_0_18px_-4px_rgba(0,245,255,0.9)] border-white/30',
-  };
-
   const trendingTracks = categories.trending.tracks;
   const heroPrimaryTrack = React.useMemo(() => {
     if (trendingTracks.length === 0) return undefined;
-    return trendingTracks.reduce((best, item) =>
-      (item.viewCountRaw ?? 0) > (best.viewCountRaw ?? 0) ? item : best
-    , trendingTracks[0]);
+    return trendingTracks.reduce(
+      (best, item) => ((item.viewCountRaw ?? 0) > (best.viewCountRaw ?? 0) ? item : best),
+      trendingTracks[0]
+    );
   }, [trendingTracks]);
   const heroArtUrl =
     heroPrimaryTrack?.thumbnailHigh ||
@@ -256,99 +187,74 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
     key: string;
     title: string;
     subtitle: string;
-    fontClass: string;
-    neonHex: string;
-    sideBar: string;
-    glowShadow: string;
-    borderClass: string;
-    tintOverlay: string;
     icon: React.ReactNode;
     cover: string;
+    tintOverlay: string;
     onClick: () => void;
   }> = [
     {
       key: 'trending',
       title: 'Trending',
       subtitle: 'Viral Hits',
-      fontClass: 'font-festival',
-      neonHex: '#FF5400',
-      sideBar: 'linear-gradient(180deg, #FFE066 0%, #FF5400 50%, #FF2E97 100%)',
-      glowShadow: '0 0 22px -6px rgba(255,84,0,0.68)',
-      borderClass: 'border-[#FF5400]/55 hover:border-[#FFBE0B]',
-      tintOverlay: 'from-[#2A0904]/86 via-[#FF5400]/22 to-[#FF2E97]/20',
-      icon: <Flame className="w-4 h-4 text-[#FFE066] drop-shadow-[0_0_8px_rgba(255,190,11,0.9)]" />,
+      icon: <Flame className="w-4 h-4 text-[#F2B8A2]" />,
       cover: trendingCover,
+      tintOverlay: 'from-[#0A0614]/92 via-[#1A1030]/62 to-[#2B1642]/38',
       onClick: () => handleQuickCategoryPlay('trending'),
     },
     {
       key: 'energetic',
       title: 'Energetic',
       subtitle: 'Gym & Party',
-      fontClass: 'font-retro-neon',
-      neonHex: '#00F5FF',
-      sideBar: 'linear-gradient(180deg, #00F5FF 0%, #00F5A0 100%)',
-      glowShadow: '0 0 22px -6px rgba(0,245,255,0.68)',
-      borderClass: 'border-[#00F5FF]/55 hover:border-[#7EF9FF]',
-      tintOverlay: 'from-[#041B29]/86 via-[#00D4FF]/22 to-[#A855F7]/24',
-      icon: <Zap className="w-4 h-4 text-[#7EF9FF] drop-shadow-[0_0_8px_rgba(0,245,255,0.9)]" />,
+      icon: <Zap className="w-4 h-4 text-[#C4B5FD]" />,
       cover: energeticCover,
+      tintOverlay: 'from-[#090614]/92 via-[#151133]/65 to-[#1F1844]/40',
       onClick: () => handleQuickCategoryPlay('energetic'),
     },
     {
       key: 'emotional',
       title: 'Emotional',
       subtitle: 'Late Night',
-      fontClass: 'font-script-vibe',
-      neonHex: '#E879F9',
-      sideBar: 'linear-gradient(180deg, #E879F9 0%, #A855F7 55%, #FF2E97 100%)',
-      glowShadow: '0 0 22px -6px rgba(232,121,249,0.68)',
-      borderClass: 'border-[#E879F9]/55 hover:border-[#FF85C0]',
-      tintOverlay: 'from-[#22072E]/86 via-[#A855F7]/26 to-[#FF2E97]/22',
-      icon: <Heart className="w-4 h-4 text-[#FF85C0] drop-shadow-[0_0_8px_rgba(255,46,151,0.9)]" />,
+      icon: <Heart className="w-4 h-4 text-[#D8B4FE]" />,
       cover: sadCover,
+      tintOverlay: 'from-[#0B0615]/92 via-[#1D1030]/68 to-[#2D183C]/42',
       onClick: () => handleQuickCategoryPlay('sad'),
     },
     {
       key: 'singers',
       title: 'Singers',
       subtitle: `${FEATURED_ARTISTS.length} Artists`,
-      fontClass: 'font-festival',
-      neonHex: '#00F5A0',
-      sideBar: 'linear-gradient(180deg, #00F5A0 0%, #FFBE0B 100%)',
-      glowShadow: '0 0 22px -6px rgba(0,245,160,0.68)',
-      borderClass: 'border-[#00F5A0]/55 hover:border-[#6EE7B7]',
-      tintOverlay: 'from-[#04231A]/86 via-[#00F5A0]/20 to-[#00D4FF]/22',
-      icon: <Mic2 className="w-4 h-4 text-[#6EE7B7] drop-shadow-[0_0_8px_rgba(0,245,160,0.9)]" />,
+      icon: <Mic2 className="w-4 h-4 text-[#C7D2FE]" />,
       cover: singersCover,
+      tintOverlay: 'from-[#090614]/92 via-[#17122E]/65 to-[#251A3E]/40',
       onClick: () => openArtistPage(FEATURED_ARTISTS[0]?.name || 'Arijit Singh'),
     },
   ];
 
   return (
-    <div className="space-y-6 sm:space-y-9 pb-8 w-full max-w-full min-w-0 overflow-x-clip">
-      {/* First View: Khatarnak Animated India #1 Music Vibe Hero */}
-      <section className="space-y-3 sm:space-y-4 w-full max-w-full min-w-0 overflow-x-clip">
-        {/* Compact Greeting & Region Row */}
+    <div className="space-y-7 sm:space-y-10 pb-8 w-full max-w-full min-w-0 overflow-x-clip">
+      {/* First View: Cohesive Nocturne Velvet Hero */}
+      <section className="space-y-3.5 sm:space-y-4 w-full max-w-full min-w-0 overflow-x-clip">
+        {/* Compact Greeting & Region Selector */}
         <div className="flex items-center justify-between gap-2.5 min-w-0">
           <div className="min-w-0">
-            <p className="font-script-vibe text-xs sm:text-sm font-bold tracking-wide text-[#FFE066] text-neon-gold">
+            <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] text-[#C4B5FD]/80">
               {greeting}
             </p>
-            <h1 className="font-festival text-[21px] sm:text-3xl font-extrabold tracking-tight leading-tight truncate text-gradient-vibe">
-              Feel the Live Vibe
+            <h1 className="font-editorial text-[22px] sm:text-3xl font-semibold tracking-tight leading-tight text-white truncate">
+              Your Nightly <span className="italic text-gradient-iris">Soundstage</span>
             </h1>
           </div>
 
-          <label className="relative flex items-center gap-1.5 h-8 sm:h-9 pl-2.5 pr-2 rounded-full bg-gradient-to-r from-[#FF2E97]/20 to-[#00F5FF]/20 hover:from-[#FF2E97]/30 hover:to-[#00F5FF]/30 border border-[#00F5FF]/45 shadow-[0_0_16px_-6px_rgba(0,245,255,0.65)] shrink-0 transition-all">
-            <Globe className="w-3.5 h-3.5 text-[#7EF9FF] shrink-0" />
+          <label className="relative flex items-center gap-1.5 h-8 sm:h-9 pl-2.5 pr-2 rounded-full bg-[#130E22]/90 hover:bg-[#1B1430] border border-white/[0.1] hover:border-[#A78BFA]/45 shrink-0 transition-all">
+            <Globe className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
             <select
               value={region}
               onChange={(e) => setRegion(e.target.value)}
               aria-label="Select music region"
-              className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer pr-1"
+              className="bg-transparent text-xs font-medium text-[#F4F1FA] focus:outline-none cursor-pointer pr-1"
             >
               {REGION_OPTIONS.map((r) => (
-                <option key={r.code} value={r.code} className="bg-[#120926] text-white">
+                <option key={r.code} value={r.code} className="bg-[#120D1F] text-white">
                   {shortRegionLabels[r.code] || r.label}
                 </option>
               ))}
@@ -356,160 +262,102 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
           </label>
         </div>
 
-        {/* Animated Neon Rotating Border Wrapper around the India Most Played Hero Container */}
-        <div className="relative rounded-[26px] p-[2px] overflow-hidden shadow-[0_0_40px_-10px_rgba(255,46,151,0.58),0_0_32px_-12px_rgba(0,245,255,0.52)]">
-          {/* Rotating Conic Neon Rainbow Halo Border */}
+        {/* Original Nocturne Sculpted Soundwave Hero Container */}
+        <div className="relative rounded-[26px] overflow-hidden bg-[#0B0714] border border-white/[0.09] shadow-[0_24px_60px_-22px_rgba(124,92,224,0.45)]">
+          {/* Subtle top specular edge highlight */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-[55%] vibra-spin-border"
+            className="pointer-events-none absolute inset-x-10 top-0 h-[1px] z-20 bg-gradient-to-r from-transparent via-[#DDD6FE]/45 to-transparent"
+          />
+
+          {/* Original Sculpted Iris-Champagne Glass Wave Backdrop */}
+          <img
+            src={NOCTURNE_HERO_IMAGE}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-right opacity-95 vibra-hero-kenburns"
+          />
+
+          {/* Gentle Ambient Light Drift */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-20 -right-12 w-72 h-72 sm:w-96 sm:h-96 rounded-full vibra-hero-aura-a"
             style={{
               background:
-                'conic-gradient(from 0deg, #FF2E97, #FFBE0B, #00F5A0, #00F5FF, #A855F7, #FF5400, #FF2E97)',
+                'radial-gradient(circle, rgba(157,122,255,0.24) 0%, rgba(124,92,224,0.06) 45%, transparent 72%)',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 left-10 w-64 h-64 sm:w-80 sm:h-80 rounded-full vibra-hero-aura-b"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(242,184,162,0.14) 0%, rgba(157,122,255,0.04) 48%, transparent 72%)',
             }}
           />
 
-          <div className="relative rounded-[24px] overflow-hidden bg-[#0E071D]">
-            {/* Khatarnak Animated Festival Concert Image Backdrop (Ken Burns Pan & Zoom) */}
-            <img
-              src={INDIA_HERO_VIBE_IMAGE}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 w-full h-full object-cover opacity-90 vibra-hero-kenburns"
-            />
+          {/* Whisper Specular Light Sweep */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-36 bg-gradient-to-r from-transparent via-[#E9D5FF]/20 to-transparent vibra-laser-sweep"
+          />
 
-            {/* Swirling Multi-Color Neon Aura Orbs */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-16 -left-16 w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-radial from-[#FF2E97]/55 via-[#FF5400]/22 to-transparent blur-2xl vibra-hero-aura-a mix-blend-screen"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-16 -right-12 w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-radial from-[#00F5FF]/55 via-[#00F5A0]/22 to-transparent blur-2xl vibra-hero-aura-b mix-blend-screen"
-            />
+          {/* Subtle Floating Luminous Stardust */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            {AMBIENT_DUST.map((pt, i) => (
+              <span
+                key={i}
+                className="absolute rounded-full vibra-float-particle"
+                style={{
+                  left: pt.left,
+                  bottom: pt.bottom,
+                  width: `${pt.size}px`,
+                  height: `${pt.size}px`,
+                  backgroundColor: pt.color,
+                  boxShadow: `0 0 10px 1px ${pt.color}`,
+                  animationDuration: pt.duration,
+                  animationDelay: pt.delay,
+                }}
+              />
+            ))}
+          </div>
 
-            {/* Diagonal Neon Laser Light Sweep Beams */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-24 sm:w-36 bg-gradient-to-r from-transparent via-[#00F5FF]/32 to-transparent vibra-laser-sweep mix-blend-screen"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-20 sm:w-28 bg-gradient-to-r from-transparent via-[#FF2E97]/32 to-transparent vibra-laser-sweep-delayed mix-blend-screen"
-            />
+          {/* Editorial Left-to-Right Contrast Scrim */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07050C]/92 via-[#0A0714]/65 to-[#07050C]/20"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07050C]/80 via-transparent to-transparent"
+          />
 
-            {/* Floating Glowing Music Energy Particles */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-              {HERO_PARTICLES.map((pt, i) => (
-                <span
-                  key={i}
-                  className="absolute rounded-full vibra-float-particle"
-                  style={{
-                    left: pt.left,
-                    bottom: pt.bottom,
-                    width: `${pt.size}px`,
-                    height: `${pt.size}px`,
-                    backgroundColor: pt.color,
-                    boxShadow: `0 0 12px 2px ${pt.color}`,
-                    animationDuration: pt.duration,
-                    animationDelay: pt.delay,
-                  }}
-                />
-              ))}
-            </div>
-
-            {/* Contrast Scrim (keeps vibrant concert lasers alive while text stays crisp & bold) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B0518]/88 via-[#120726]/58 to-[#0B0518]/24"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0518]/82 via-transparent to-[#1B0933]/30"
-            />
-
-            {/* Live Sweeping Bottom Neon Equalizer Spectrum */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-14 sm:h-20 flex items-end justify-between gap-[3px] px-2 opacity-40"
-            >
-              {HERO_EQ_BARS.map((bar, i) => (
-                <span
-                  key={i}
-                  className="flex-1 rounded-t-full vibra-hero-eq-bar"
-                  style={{
-                    height: `${bar.h}%`,
-                    background: `linear-gradient(to top, ${bar.color}, transparent)`,
-                    animationDuration: bar.dur,
-                    animationDelay: bar.delay,
-                  }}
-                />
-              ))}
-            </div>
-
-            {/* Main Hero Content */}
-            <div className="relative z-10 flex items-center justify-between gap-3 sm:gap-6 p-4 sm:p-7">
-              {/* Left Copy & Single-Row CTA Pair */}
-              <div className="flex-1 min-w-0 space-y-2 sm:space-y-3">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/55 border border-[#FFBE0B]/60 backdrop-blur-md shadow-[0_0_16px_-4px_rgba(255,190,11,0.75)]">
-                  <AudioBeats
-                    isPlaying
-                    variant="inline"
-                    barCount={4}
-                    accentColor="#FFBE0B"
-                  />
-                  <span className="font-retro-neon text-[10px] sm:text-[11px] uppercase tracking-wider text-[#FFE066] text-neon-gold whitespace-nowrap">
-                    #1 Most Played · {shortRegionLabels[region] || 'India'}
-                  </span>
-                </div>
-
-                <h2 className="font-festival text-[18px] sm:text-3xl lg:text-[34px] font-extrabold text-white tracking-tight leading-[1.15] line-clamp-2 drop-shadow-[0_2px_16px_rgba(255,46,151,0.55)]">
-                  {heroPrimaryTrack ? heroPrimaryTrack.title : 'Feel every beat, live & loud'}
-                </h2>
-
-                <p className="text-xs sm:text-sm font-semibold text-[#7EF9FF] text-neon-cyan truncate">
-                  {heroPrimaryTrack
-                    ? `${heroPrimaryTrack.artist}${heroPrimaryTrack.viewCount ? ` · ${heroPrimaryTrack.viewCount}` : ''}`
-                    : 'Hindi, Punjabi & global hits curated live.'}
-                </p>
-
-                <div className="flex items-center gap-2 pt-1 flex-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (heroPrimaryTrack) {
-                        const ordered = [
-                          heroPrimaryTrack,
-                          ...trendingTracks.filter((t) => t.id !== heroPrimaryTrack.id),
-                        ];
-                        playTrack(heroPrimaryTrack, ordered);
-                      } else onNavigate('search');
-                    }}
-                    className="h-9 sm:h-11 px-4 sm:px-6 rounded-full bg-gradient-to-r from-[#FF2E97] via-[#FF5400] to-[#FFBE0B] hover:brightness-110 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_0_24px_-4px_rgba(255,46,151,0.85)] transition-all active:scale-95"
-                  >
-                    <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white text-white" />
-                    <span>Play Now</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('explore')}
-                    className="h-9 sm:h-11 px-3 sm:px-5 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-md border border-[#00F5FF]/60 shadow-[0_0_18px_-6px_rgba(0,245,255,0.75)] text-[#E0FDFF] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#00F5FF]" />
-                    <span>AI Moods</span>
-                  </button>
-                </div>
+          {/* Hero Content */}
+          <div className="relative z-10 flex items-center justify-between gap-3.5 sm:gap-7 p-4 sm:p-8 lg:p-9">
+            {/* Left Copy & Refined CTA Pair */}
+            <div className="flex-1 min-w-0 space-y-2.5 sm:space-y-3.5">
+              <div className="inline-flex items-center gap-2 text-[10.5px] sm:text-[11px] font-medium uppercase tracking-[0.22em] text-[#DDD6FE]/85">
+                <AudioBeats isPlaying variant="inline" barCount={3} accentColor="#C4B5FD" />
+                <span className="whitespace-nowrap">
+                  #1 Most Played · {shortRegionLabels[region] || 'India'}
+                </span>
               </div>
 
-              {/* Right Pulsing Shockwave Framed Cover Card */}
-              <div className="relative shrink-0">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-1.5 rounded-2xl border-2 border-[#FF2E97]/80 vibra-shockwave"
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-1.5 rounded-2xl border-2 border-[#00F5FF]/80 vibra-shockwave-delayed"
-                />
+              <h2 className="font-editorial text-[20px] sm:text-3xl lg:text-[38px] font-semibold text-white tracking-tight leading-[1.12] line-clamp-2 drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
+                {heroPrimaryTrack ? heroPrimaryTrack.title : (
+                  <>
+                    Feel Every <span className="italic text-gradient-iris">Beat.</span>
+                  </>
+                )}
+              </h2>
+
+              <p className="text-xs sm:text-sm text-[#CFC8DE]/90 truncate">
+                {heroPrimaryTrack
+                  ? `${heroPrimaryTrack.artist}${heroPrimaryTrack.viewCount ? ` · ${heroPrimaryTrack.viewCount}` : ''}`
+                  : 'Curated soundscapes, synced lyrics, and seamless cloud playlists.'}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -519,90 +367,95 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
                         ...trendingTracks.filter((t) => t.id !== heroPrimaryTrack.id),
                       ];
                       playTrack(heroPrimaryTrack, ordered);
-                    } else openArtistPage(FEATURED_ARTISTS[0]?.name || 'Arijit Singh');
+                    } else onNavigate('search');
                   }}
-                  aria-label="Play top trending track"
-                  className="relative w-22 h-22 sm:w-36 sm:h-36 rounded-2xl overflow-hidden border-2 border-white/60 shadow-[0_0_28px_rgba(255,46,151,0.55),0_0_20px_rgba(0,245,255,0.45)] shrink-0 group focus:outline-none bg-[#17092B]"
+                  className="h-9 sm:h-11 px-4 sm:px-6 rounded-full bg-gradient-to-r from-[#7C5CE0] via-[#9D7AFF] to-[#B794F6] hover:brightness-110 border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_0_28px_-6px_rgba(157,122,255,0.85)] transition-all active:scale-95"
                 >
-                  <img
-                    src={heroArtUrl}
-                    alt={heroPrimaryTrack ? heroPrimaryTrack.title : 'Top trending mix'}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-108"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end justify-end p-1.5 sm:p-2">
-                    <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-[#FF2E97] to-[#FFBE0B] text-white flex items-center justify-center shadow-[0_0_16px_rgba(255,46,151,0.85)]">
-                      <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white text-white ml-0.5" />
-                    </span>
-                  </div>
+                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white text-white" />
+                  <span>Play Now</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('explore')}
+                  className="h-9 sm:h-11 px-3.5 sm:px-5 rounded-full bg-[#130E22]/75 hover:bg-[#1E1634]/90 backdrop-blur-md border border-white/[0.14] hover:border-[#A78BFA]/50 text-[#F4F1FA] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95"
+                >
+                  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F2B8A2]" />
+                  <span>Explore</span>
                 </button>
               </div>
+            </div>
+
+            {/* Right Clean Luminous-Framed Artwork */}
+            <div className="relative shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-1.5 rounded-[20px] border border-[#A78BFA]/35 vibra-shockwave"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (heroPrimaryTrack) {
+                    const ordered = [
+                      heroPrimaryTrack,
+                      ...trendingTracks.filter((t) => t.id !== heroPrimaryTrack.id),
+                    ];
+                    playTrack(heroPrimaryTrack, ordered);
+                  } else openArtistPage(FEATURED_ARTISTS[0]?.name || 'Arijit Singh');
+                }}
+                aria-label="Play top trending track"
+                className="relative w-[74px] h-[74px] min-[390px]:w-[88px] min-[390px]:h-[88px] sm:w-36 sm:h-36 lg:w-40 lg:h-40 rounded-2xl overflow-hidden border border-[#C4B5FD]/45 shadow-[0_0_24px_-8px_rgba(157,122,255,0.6)] shrink-0 group focus:outline-none bg-[#140E22]"
+              >
+                <img
+                  src={heroArtUrl}
+                  alt={heroPrimaryTrack ? heroPrimaryTrack.title : 'Top trending mix'}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent flex items-end justify-end p-1.5 sm:p-2.5">
+                  <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/95 text-[#120A24] flex items-center justify-center shadow-[0_4px_16px_rgba(157,122,255,0.6)] transition-transform group-hover:scale-105">
+                    <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current ml-0.5" />
+                  </span>
+                </div>
+              </button>
             </div>
           </div>
         </div>
 
-        {/* 2x2 Quick Mood Tiles — Colorful Neon Side-Glow Borders + Music Photos */}
+        {/* 2x2 Quick Mood Tiles — Calm Harmonious Glass + Soft Blurred Music Imagery */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 w-full max-w-full min-w-0">
           {quickMoodTiles.map((tile) => (
             <button
               key={tile.key}
               type="button"
               onClick={tile.onClick}
-              style={{ boxShadow: tile.glowShadow }}
-              className={`group relative h-24 sm:h-28 rounded-2xl overflow-hidden border ${tile.borderClass} p-3.5 pl-4 text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-95 bg-[#120824]`}
+              className="group relative h-24 sm:h-28 rounded-2xl overflow-hidden border border-white/[0.08] hover:border-[#A78BFA]/45 p-3.5 text-left flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-14px_rgba(157,122,255,0.45)] active:scale-[0.98] bg-[#0F0B19]"
             >
-              {/* Neon Glowing Left & Right Side Edge Bars */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-2 left-0 w-[3.5px] rounded-r-full z-20"
-                style={{
-                  background: tile.sideBar,
-                  boxShadow: `0 0 12px 1px ${tile.neonHex}`,
-                }}
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-3 right-0 w-[2.5px] rounded-l-full z-20 opacity-80"
-                style={{
-                  background: tile.sideBar,
-                  boxShadow: `0 0 10px 1px ${tile.neonHex}`,
-                }}
-              />
-
-              {/* Gently Blurred Music / Mood Backdrop Photo */}
               <img
                 src={tile.cover}
                 alt=""
                 aria-hidden="true"
                 referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-cover blur-[1.5px] scale-105 opacity-90 transition-transform duration-300 group-hover:scale-112"
+                className="absolute inset-0 w-full h-full object-cover md:blur-[2px] scale-105 opacity-70 transition-transform duration-500 group-hover:scale-110"
               />
-              {/* Vibrant Tinted Atmospheric Scrim */}
               <div
                 aria-hidden="true"
                 className={`pointer-events-none absolute inset-0 bg-gradient-to-t ${tile.tintOverlay}`}
               />
 
               <div className="relative z-10 flex items-center justify-between w-full">
-                <span
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-black/50 backdrop-blur-md border border-white/25"
-                  style={{ boxShadow: `0 0 12px -2px ${tile.neonHex}` }}
-                >
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-black/40 backdrop-blur-md border border-white/[0.12]">
                   {tile.icon}
                 </span>
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/50 backdrop-blur-md border border-white/25 text-white">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 group-hover:bg-[#9D7AFF]/85 backdrop-blur-md border border-white/[0.14] text-white transition-colors">
                   <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
                 </span>
               </div>
 
               <div className="relative z-10 min-w-0">
-                <p
-                  className={`${tile.fontClass} text-sm sm:text-base font-extrabold text-white leading-tight truncate`}
-                  style={{ textShadow: `0 0 12px ${tile.neonHex}AA` }}
-                >
+                <p className="font-editorial text-sm sm:text-base font-semibold text-white leading-tight truncate">
                   {tile.title}
                 </p>
-                <p className="text-[11px] sm:text-xs font-semibold text-white/90 truncate leading-tight mt-0.5">
+                <p className="text-[11px] sm:text-xs text-[#CFC8DE]/85 truncate leading-tight mt-0.5">
                   {tile.subtitle}
                 </p>
               </div>
@@ -610,15 +463,14 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
           ))}
         </div>
 
-        {/* Compact Colorful Neon Language Selector Chips */}
+        {/* Restrained Language Selector Chips */}
         <div
           className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar w-full max-w-full min-w-0 pb-0.5"
           role="tablist"
           aria-label="India music language categories"
         >
-          {INDIA_LANGUAGE_OPTIONS.map((opt, idx) => {
+          {INDIA_LANGUAGE_OPTIONS.map((opt) => {
             const active = indiaLang === opt.id;
-            const chipNeon = NEON_CARD_THEMES[idx % NEON_CARD_THEMES.length];
             return (
               <button
                 key={opt.id}
@@ -626,10 +478,10 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setIndiaLang(opt.id)}
-                className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-bold border whitespace-nowrap shrink-0 transition-all active:scale-95 ${
+                className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 transition-all active:scale-95 ${
                   active
-                    ? langActiveStyles[opt.id]
-                    : `bg-[#150A2A]/85 ${chipNeon.borderClass} text-slate-100 hover:text-white`
+                    ? 'bg-[#9D7AFF]/20 border-[#A78BFA]/60 text-white shadow-[0_0_20px_-8px_rgba(157,122,255,0.85)]'
+                    : 'bg-[#100C1A]/85 border-white/[0.08] text-[#B8B0CC] hover:text-white hover:border-white/20'
                 }`}
               >
                 {opt.label}
@@ -639,7 +491,7 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
         </div>
       </section>
 
-      {/* Popular Singers & Categorized Artist Catalogs — Horizontal Scroll Row */}
+      {/* Popular Singers — Horizontal Scroll Row */}
       <PopularSingersSection layout="horizontal" />
 
       {/* Missing API Key Honest Banner */}
@@ -655,22 +507,22 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
         />
       )}
 
-      {/* Recently Played Section — Horizontal Scroll Carousel */}
+      {/* Recently Played */}
       {recentlyPlayed.length > 0 && (
-        <section className="space-y-3 sm:space-y-4 w-full max-w-full min-w-0 overflow-x-clip">
+        <section className="space-y-3 sm:space-y-4 w-full max-w-full min-w-0 overflow-x-clip mobile-section-cv">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-festival text-[19px] sm:text-2xl font-extrabold tracking-tight leading-tight text-gradient-aurora">
-                Recently Played
+              <h2 className="font-editorial text-[20px] sm:text-2xl font-semibold tracking-tight leading-tight text-white">
+                Recently <span className="italic text-[#C4B5FD]">Played</span>
               </h2>
-              <p className="text-[11.5px] sm:text-xs text-slate-300 mt-0.5">
-                Pick up right where the vibe paused
+              <p className="text-[11.5px] sm:text-xs text-[#9E94B8] mt-0.5">
+                Pick up right where you left off
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('library')}
-              className="text-xs font-bold text-[#7EF9FF] hover:text-white text-neon-cyan transition-colors whitespace-nowrap shrink-0"
+              className="text-xs font-medium text-[#C4B5FD] hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               View History
             </button>
@@ -695,31 +547,22 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
         </section>
       )}
 
-      {/* Four Primary Discovery Categories — Colorful Neon Headers & Side-Glowing Cards */}
+      {/* Four Primary Discovery Categories */}
       {DISCOVERY_CATEGORIES.map((cat) => {
         const state = categories[cat.id];
-        const headingStyle = CATEGORY_HEADING_STYLES[cat.id];
         return (
           <section
             key={cat.id}
             id={`home-category-${cat.id}`}
-            className="space-y-3 sm:space-y-4 w-full max-w-full min-w-0 overflow-x-clip scroll-mt-20"
+            className="space-y-3 sm:space-y-4 w-full max-w-full min-w-0 overflow-x-clip scroll-mt-20 mobile-section-cv"
           >
             <div className="flex items-center justify-between gap-2 sm:gap-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    className={`w-2 h-6 rounded-full bg-gradient-to-b ${headingStyle.barClass} shrink-0 shadow-[0_0_12px_rgba(255,46,151,0.65)]`}
-                  />
-                  <h2
-                    className={`${headingStyle.fontClass} ${headingStyle.textClass} text-[19px] sm:text-2xl font-extrabold tracking-tight leading-tight truncate`}
-                  >
-                    {cat.title}
-                  </h2>
-                </div>
-                <p className="text-[11px] sm:text-xs text-slate-300/90 mt-0.5 pl-4 truncate">
-                  {headingStyle.tagline}
+                <h2 className="font-editorial text-[20px] sm:text-2xl font-semibold tracking-tight leading-tight text-white truncate">
+                  {cat.title}
+                </h2>
+                <p className="text-[11.5px] sm:text-xs text-[#9E94B8] mt-0.5 truncate">
+                  {CATEGORY_TAGLINES[cat.id]}
                 </p>
               </div>
 
@@ -728,9 +571,9 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
                   <button
                     type="button"
                     onClick={() => playTrack(state.tracks[0], state.tracks)}
-                    className={`h-8 sm:h-9 px-3 sm:px-3.5 rounded-full ${headingStyle.btnClass} text-[11.5px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95`}
+                    className="h-8 sm:h-9 px-3 sm:px-4 rounded-full bg-[#9D7AFF]/18 hover:bg-[#9D7AFF]/30 border border-[#A78BFA]/45 text-white text-[11.5px] sm:text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95"
                   >
-                    <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
+                    <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-[#DDD6FE]" />
                     <span>Play All</span>
                   </button>
                 )}
@@ -746,7 +589,7 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
                   disabled={state.loading}
                   aria-label={cat.id === 'energetic' ? `AI Refresh ${cat.title}` : `Refresh ${cat.title}`}
                   title={cat.id === 'energetic' ? 'AI Refresh' : 'Refresh'}
-                  className="h-8 w-8 sm:h-9 sm:w-auto sm:px-3.5 rounded-full bg-[#180C30] hover:bg-[#231245] border border-white/15 hover:border-[#00F5FF]/60 text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-95 disabled:opacity-50"
+                  className="h-8 w-8 sm:h-9 sm:w-auto sm:px-3.5 rounded-full bg-[#120D1F] hover:bg-[#1B1430] border border-white/[0.09] hover:border-[#A78BFA]/40 text-xs font-medium text-[#CFC8DE] hover:text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-95 disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${state.loading ? 'animate-spin' : ''}`} />
                   <span className="hidden sm:inline">
@@ -756,30 +599,25 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
               </div>
             </div>
 
-            {/* Discover More Genre Sub-Filters */}
             {cat.subFilters && (
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 max-w-full">
-                {cat.subFilters.map((sub, sIdx) => {
-                  const sTheme = NEON_CARD_THEMES[sIdx % NEON_CARD_THEMES.length];
-                  return (
-                    <button
-                      key={sub}
-                      type="button"
-                      onClick={() => handleDiscoverFilterChange(sub)}
-                      className={`px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
-                        discoverSubFilter === sub
-                          ? 'bg-gradient-to-r from-[#FF2E97] via-[#A855F7] to-[#00F5FF] text-white shadow-[0_0_16px_-4px_rgba(255,46,151,0.85)]'
-                          : `bg-[#140A28] text-slate-200 hover:text-white border ${sTheme.borderClass}`
-                      }`}
-                    >
-                      {sub}
-                    </button>
-                  );
-                })}
+                {cat.subFilters.map((sub) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() => handleDiscoverFilterChange(sub)}
+                    className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-all ${
+                      discoverSubFilter === sub
+                        ? 'bg-[#9D7AFF]/20 border-[#A78BFA]/60 text-white'
+                        : 'bg-[#100C1A] border-white/[0.08] text-[#B8B0CC] hover:text-white hover:border-white/20'
+                    }`}
+                  >
+                    {sub}
+                  </button>
+                ))}
               </div>
             )}
 
-            {/* Category Content: Horizontal Scroll Carousel Across All Devices */}
             {state.loading ? (
               <div className="flex gap-3 sm:gap-4 w-full max-w-full overflow-x-auto pb-2 no-scrollbar">
                 {Array.from({ length: 5 }).map((_, idx) => (
@@ -799,13 +637,13 @@ export function HomePage({ onAddToPlaylist, onNavigate }: HomePageProps) {
                   onRetry={() => loadCategory(cat.id, { refresh: true })}
                 />
               ) : (
-                <div className="rounded-xl bg-[#0F121B] border border-white/[0.06] px-4 py-6 text-xs text-slate-400">
+                <div className="rounded-xl bg-[#0F0B19] border border-white/[0.07] px-4 py-6 text-xs text-slate-400">
                   Live tracks for <span className="text-white font-medium">{cat.title}</span> will appear here once{' '}
-                  <code className="font-mono text-amber-300">YOUTUBE_API_KEY</code> is active.
+                  <code className="font-mono text-[#F2B8A2]">YOUTUBE_API_KEY</code> is active.
                 </div>
               )
             ) : state.tracks.length === 0 ? (
-              <div className="rounded-xl bg-[#0F121B] border border-white/[0.06] px-4 py-8 text-center text-sm text-slate-400">
+              <div className="rounded-xl bg-[#0F0B19] border border-white/[0.07] px-4 py-8 text-center text-sm text-slate-400">
                 No tracks found for this category right now. Try refreshing.
               </div>
             ) : (

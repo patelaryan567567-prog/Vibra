@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Mic2, Music2, Sparkles } from 'lucide-react';
 import { FEATURED_ARTISTS, type FeaturedArtistInfo } from '../constants/featuredArtists';
 import { useArtistNavigation } from '../context/ArtistNavigationContext';
-import { NEON_CARD_THEMES } from '../utils/neonThemes';
 
 interface PopularSingersSectionProps {
   title?: string;
@@ -15,11 +14,11 @@ interface PopularSingersSectionProps {
 type SingerGroupFilter = 'all' | 'top12' | 'romantic' | 'punjabi' | 'evergreen';
 
 const GROUP_TABS: Array<{ id: SingerGroupFilter; label: string }> = [
-  { id: 'all', label: `All Popular Singers (${FEATURED_ARTISTS.length})` },
-  { id: 'top12', label: 'Top 12 Spotlight' },
+  { id: 'all', label: `All (${FEATURED_ARTISTS.length})` },
+  { id: 'top12', label: 'Top 12' },
   { id: 'romantic', label: 'Romantic & Soul' },
   { id: 'punjabi', label: 'Punjabi & Hip-Hop' },
-  { id: 'evergreen', label: '90s & Evergreen' },
+  { id: 'evergreen', label: 'Evergreen' },
 ];
 
 function getInitials(name: string): string {
@@ -29,8 +28,8 @@ function getInitials(name: string): string {
 }
 
 export function PopularSingersSection({
-  title = 'Popular Singers & Categorized Catalogs',
-  subtitle = 'Open any singer to explore all their songs divided into Romantic, Sad, Chill, Party, and Classics',
+  title = 'Popular Singers',
+  subtitle = 'Explore full discographies sorted by Romantic, Sad, Chill, Party, and Classics',
   defaultShowAll = false,
   activeArtistName,
   layout = 'grid',
@@ -51,16 +50,10 @@ export function PopularSingersSection({
       }
       if (groupFilter === 'top12') return artist.rank <= 12;
       if (groupFilter === 'romantic') {
-        return (
-          artist.defaultMoods.includes('romantic') ||
-          artist.defaultMoods.includes('sad')
-        );
+        return artist.defaultMoods.includes('romantic') || artist.defaultMoods.includes('sad');
       }
       if (groupFilter === 'punjabi') {
-        return (
-          artist.primaryLanguage === 'Punjabi' ||
-          artist.defaultMoods.includes('energetic')
-        );
+        return artist.primaryLanguage === 'Punjabi' || artist.defaultMoods.includes('energetic');
       }
       if (groupFilter === 'evergreen') {
         return artist.defaultMoods.includes('classics');
@@ -95,16 +88,16 @@ export function PopularSingersSection({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 min-w-0">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <Mic2 className="w-3.5 h-3.5 text-[#00F5A0] shrink-0 drop-shadow-[0_0_8px_rgba(0,245,160,0.85)]" />
-            <p className="font-retro-neon text-[11px] sm:text-xs text-[#6EE7B7] text-neon-emerald tracking-wider uppercase">
-              Artist Hub · Mood Discographies
+            <Mic2 className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+            <p className="text-[10.5px] sm:text-[11px] font-medium text-[#C4B5FD]/80 tracking-[0.2em] uppercase">
+              Artist Hub · Mood Catalogs
             </p>
           </div>
-          <h2 className="font-festival text-lg sm:text-2xl font-extrabold tracking-tight mt-0.5 leading-snug text-gradient-vibe">
+          <h2 className="font-editorial text-xl sm:text-2xl font-semibold tracking-tight mt-0.5 leading-snug text-white">
             {title}
           </h2>
           {subtitle && (
-            <p className="text-xs sm:text-sm text-slate-300 mt-0.5 leading-snug">
+            <p className="text-xs sm:text-[13px] text-[#9E94B8] mt-0.5 leading-snug">
               {subtitle}
             </p>
           )}
@@ -117,7 +110,7 @@ export function PopularSingersSection({
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="Filter singer..."
             aria-label="Filter popular singers"
-            className="h-9 flex-1 sm:flex-none min-w-0 sm:w-48 px-3 rounded-full bg-[#160B2B] border border-[#C084FC]/40 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#00F5FF] focus:ring-2 focus:ring-[#00F5FF]/25 transition-all"
+            className="h-9 flex-1 sm:flex-none min-w-0 sm:w-44 px-3.5 rounded-full bg-[#120D1F] border border-white/[0.09] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#A78BFA]/55 focus:ring-2 focus:ring-[#9D7AFF]/20 transition-all"
           />
 
           {isHorizontal && (
@@ -126,7 +119,7 @@ export function PopularSingersSection({
                 type="button"
                 onClick={() => scrollByAmount('left')}
                 aria-label="Scroll singers left"
-                className="h-9 w-9 rounded-xl bg-[#0F121B] hover:bg-[#171B27] border border-white/[0.08] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+                className="h-9 w-9 rounded-full bg-[#120D1F] hover:bg-[#1B1430] border border-white/[0.08] text-[#CFC8DE] hover:text-white inline-flex items-center justify-center transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -134,7 +127,7 @@ export function PopularSingersSection({
                 type="button"
                 onClick={() => scrollByAmount('right')}
                 aria-label="Scroll singers right"
-                className="h-9 w-9 rounded-xl bg-[#0F121B] hover:bg-[#171B27] border border-white/[0.08] text-slate-300 hover:text-white inline-flex items-center justify-center transition-colors"
+                className="h-9 w-9 rounded-full bg-[#120D1F] hover:bg-[#1B1430] border border-white/[0.08] text-[#CFC8DE] hover:text-white inline-flex items-center justify-center transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -145,7 +138,7 @@ export function PopularSingersSection({
             <button
               type="button"
               onClick={() => setShowAll((prev) => !prev)}
-              className="h-9 px-3 rounded-xl bg-[#0F121B] hover:bg-[#171B27] border border-white/[0.08] text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="h-9 px-3.5 rounded-full bg-[#120D1F] hover:bg-[#1B1430] border border-white/[0.09] text-xs font-medium text-[#CFC8DE] hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
               <span>{showAll ? 'Show Top 12' : `View All (${FEATURED_ARTISTS.length})`}</span>
               {showAll ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -154,15 +147,14 @@ export function PopularSingersSection({
         </div>
       </div>
 
-      {/* Interactive Colorful Filter Tabs */}
+      {/* Cohesive Filter Tabs */}
       <div
-        className="flex items-center gap-1.5 w-full max-w-full min-w-0 overflow-x-auto no-scrollbar pb-1"
+        className="flex items-center gap-1.5 w-full max-w-full min-w-0 overflow-x-auto no-scrollbar pb-0.5"
         role="tablist"
         aria-label="Singer style categories"
       >
-        {GROUP_TABS.map((tab, tIdx) => {
+        {GROUP_TABS.map((tab) => {
           const active = groupFilter === tab.id;
-          const tabNeon = NEON_CARD_THEMES[tIdx % NEON_CARD_THEMES.length];
           return (
             <button
               key={tab.id}
@@ -170,15 +162,10 @@ export function PopularSingersSection({
               role="tab"
               aria-selected={active}
               onClick={() => setGroupFilter(tab.id)}
-              style={
+              className={`h-8 sm:h-9 px-3.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 transition-all ${
                 active
-                  ? { boxShadow: `0 0 18px -4px ${tabNeon.hex}` }
-                  : undefined
-              }
-              className={`h-8 sm:h-9 px-3 sm:px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
-                active
-                  ? `${tabNeon.playBtnClass} border border-white/40`
-                  : `bg-[#150A2A]/90 text-slate-200 hover:text-white border ${tabNeon.borderClass}`
+                  ? 'bg-[#9D7AFF]/20 border-[#A78BFA]/60 text-white shadow-[0_0_18px_-8px_rgba(157,122,255,0.8)]'
+                  : 'bg-[#100C1A] border-white/[0.08] text-[#B8B0CC] hover:text-white hover:border-white/20'
               }`}
             >
               {tab.label}
@@ -187,17 +174,16 @@ export function PopularSingersSection({
         })}
       </div>
 
-      {/* Singer Poster Cards — Colorful Neon Side Glows */}
+      {/* Refined Singer Cards */}
       <div
         ref={scrollRowRef}
         className={
           isHorizontal
-            ? 'flex gap-2.5 sm:gap-3 w-full max-w-full min-w-0 overflow-x-auto pb-3 pt-1 snap-x snap-mandatory no-scrollbar'
-            : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 w-full max-w-full min-w-0'
+            ? 'flex gap-2.5 sm:gap-3.5 w-full max-w-full min-w-0 overflow-x-auto pb-3 pt-1 snap-x snap-mandatory no-scrollbar'
+            : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3.5 w-full max-w-full min-w-0'
         }
       >
-        {visibleArtists.map((artist, aIdx) => {
-          const neon = NEON_CARD_THEMES[aIdx % NEON_CARD_THEMES.length];
+        {visibleArtists.map((artist) => {
           const isCurrent = Boolean(
             activeNorm &&
               (artist.name.toLowerCase() === activeNorm ||
@@ -211,79 +197,52 @@ export function PopularSingersSection({
               key={artist.name}
               type="button"
               onClick={() => openArtistPage(artist.name)}
-              style={{
-                boxShadow: isCurrent
-                  ? `0 0 24px -4px ${neon.hex}`
-                  : neon.glowShadow,
-              }}
-              className={`group relative overflow-hidden rounded-2xl p-2 pl-3 sm:p-2.5 sm:pl-3 text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] flex flex-col justify-between min-w-0 ${neon.surfaceTint} border ${
+              className={`group relative overflow-hidden rounded-2xl p-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] flex flex-col justify-between min-w-0 bg-gradient-to-b from-[#151024]/92 to-[#0C0915]/96 border ${
                 isHorizontal
                   ? 'w-[146px] sm:w-[164px] md:w-[176px] lg:w-[186px] shrink-0 snap-start'
                   : 'w-full'
               } ${
                 isCurrent
-                  ? 'border-white/75 ring-1 ring-white/40'
-                  : neon.borderClass
+                  ? 'border-[#C4B5FD]/70 shadow-[0_14px_30px_-14px_rgba(157,122,255,0.6)]'
+                  : 'border-white/[0.075] hover:border-[#A78BFA]/45 hover:shadow-[0_14px_28px_-16px_rgba(157,122,255,0.42)]'
               }`}
             >
-              {/* Neon Glowing Left Side Accent Bar */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-2.5 left-0 w-[3.5px] rounded-r-full z-20"
-                style={{
-                  background: neon.sideBarGradient,
-                  boxShadow: `0 0 12px 1px ${neon.hex}`,
-                }}
-              />
-              {/* Neon Glowing Right Edge Accent */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-4 right-0 w-[2px] rounded-l-full z-20 opacity-75"
-                style={{
-                  background: neon.sideBarGradient,
-                  boxShadow: `0 0 8px 1px ${neon.hex}`,
-                }}
-              />
-
-              {/* Artist Poster Artwork */}
-              <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#1D0F32] ring-1 ring-white/15 mb-2">
+              <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-[#181228] ring-1 ring-white/[0.08] mb-2.5">
                 {artist.posterUrl && !hasImgError ? (
                   <img
                     src={artist.posterUrl}
                     alt={artist.name}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() =>
                       setFailedImages((prev) => ({ ...prev, [artist.name]: true }))
                     }
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-106"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-white font-festival font-extrabold text-2xl">
+                  <div className="w-full h-full flex items-center justify-center text-[#DDD6FE] font-editorial font-semibold text-2xl">
                     {getInitials(artist.name)}
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                <span
-                  className="absolute top-1.5 right-1.5 font-retro-neon text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/65 border border-white/20"
-                  style={{ color: neon.hexSecondary, textShadow: `0 0 8px ${neon.hex}` }}
-                >
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                <span className="absolute top-1.5 right-1.5 font-mono-tabular text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-black/70 border border-white/[0.14] text-[#DDD6FE]">
                   #{artist.rank}
                 </span>
               </div>
 
               <div className="relative z-10 w-full min-w-0 overflow-hidden space-y-0.5 px-0.5">
-                <h3
-                  className={`font-display text-[13px] sm:text-sm font-extrabold text-white transition-colors line-clamp-1 ${neon.titleHoverClass}`}
-                >
+                <h3 className="font-display text-[13px] sm:text-sm font-semibold text-white group-hover:text-[#DDD6FE] transition-colors line-clamp-1">
                   {artist.name}
                 </h3>
-                <p className="text-[10.5px] sm:text-[11px] text-slate-200/90 line-clamp-1">
+                <p className="text-[10.5px] sm:text-[11px] text-[#9E94B8] line-clamp-1">
                   {artist.tagline}
                 </p>
-                <p className="text-[10px] text-slate-300 pt-0.5 flex items-center gap-1 min-w-0">
-                  <Music2 className="w-2.5 h-2.5 shrink-0" style={{ color: neon.hexSecondary }} />
-                  <span className="truncate min-w-0">{artist.signatureSongs.slice(0, 2).join(' · ')}</span>
+                <p className="text-[10px] text-[#8E84A8] pt-0.5 flex items-center gap-1 min-w-0">
+                  <Music2 className="w-2.5 h-2.5 shrink-0 text-[#A78BFA]/75" />
+                  <span className="truncate min-w-0">
+                    {artist.signatureSongs.slice(0, 2).join(' · ')}
+                  </span>
                 </p>
               </div>
             </button>
@@ -291,16 +250,15 @@ export function PopularSingersSection({
         })}
       </div>
 
-      {/* Expand/Collapse Footer Button for Grid Mode */}
       {!isHorizontal && groupFilter === 'all' && !searchText.trim() && !showAll && (
         <div className="pt-1 flex justify-center">
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="h-10 max-w-full px-5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-xs font-semibold text-white inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+            className="h-10 max-w-full px-5 rounded-full bg-[#130E22] hover:bg-[#1C1532] border border-white/[0.1] hover:border-[#A78BFA]/45 text-xs font-medium text-white inline-flex items-center gap-2 whitespace-nowrap transition-all"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#7A90FF] shrink-0" />
-            <span className="truncate">Show All {FEATURED_ARTISTS.length} Popular Singers</span>
+            <Sparkles className="w-3.5 h-3.5 text-[#C4B5FD] shrink-0" />
+            <span className="truncate">Show All {FEATURED_ARTISTS.length} Singers</span>
           </button>
         </div>
       )}

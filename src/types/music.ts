@@ -49,6 +49,7 @@ export interface Playlist {
   id: string;
   name: string;
   description: string;
+  coverUrl?: string;
   tracks: Track[];
   createdAt: number;
   updatedAt: number;
