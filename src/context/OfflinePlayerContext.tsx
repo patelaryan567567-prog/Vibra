@@ -11,6 +11,11 @@ import {
 } from '../utils/backgroundAudio';
 import { formatSeconds, parseDurationLabel } from '../utils/format';
 import { getAllOfflineTracks, getOfflineTrackBlob } from '../utils/offlineMusicDb';
+import {
+  claimPlaybackOwner,
+  registerPlaybackStopHandler,
+  releasePlaybackOwner,
+} from '../utils/audioArbiter';
 import { useLibrary } from './LibraryContext';
 
 interface OfflinePlayerTimeContextValue {
@@ -169,6 +174,8 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
   const pendingSeekSetAtRef = useRef(0);
   const loadedTrackIdRef = useRef<string | null>(null);
   const loadedAudioTrackIdRef = useRef<string | null>(null);
+  const offlineLoadTokenRef = useRef(0);
+  const retryTimersRef = useRef<number[]>([]);
   const audioKickDoneForLoadRef = useRef<string | null>(null);
   const shouldPlayRef = useRef(false);
   const userPausedRef = useRef(false);
@@ -278,7 +285,27 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
     [releaseSeekMuteGuard]
   );
 
+  const clearRetryTimers = useCallback(() => {
+    const timers = retryTimersRef.current;
+    if (timers.length > 0) {
+      for (const id of timers) {
+        window.clearTimeout(id);
+      }
+      timers.length = 0;
+    }
+  }, []);
+
+  const scheduleRetryTimer = useCallback((fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      retryTimersRef.current = retryTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, delayMs);
+    retryTimersRef.current.push(id);
+  }, []);
+
   const stopAudio = useCallback(() => {
+    clearRetryTimers();
+    offlineLoadTokenRef.current += 1;
     isSilentWarmupRef.current = false;
     const audio = audioElRef.current;
     if (audio) {
@@ -290,13 +317,17 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
       }
     }
     loadedAudioTrackIdRef.current = null;
-  }, []);
+  }, [clearRetryTimers]);
 
   const beginOfflineTrackAudio = useCallback(
     (track: OfflineTrack, resumeSec = 0) => {
+      if (isYieldedToOnlineRef.current) return;
       const audio = audioElRef.current;
       if (!audio) return;
 
+      clearRetryTimers();
+      const loadToken = ++offlineLoadTokenRef.current;
+      claimPlaybackOwner('offline');
       loadedAudioTrackIdRef.current = track.id;
       audioKickDoneForLoadRef.current = null;
       const hasResumeSeek = resumeSec > 0.5;
@@ -400,13 +431,23 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
       if (q[0]) keepSet.add(q[0].id);
 
       void ensureOfflineBlobUrl(track, keepSet).then((blobUrl) => {
-        if (loadedAudioTrackIdRef.current !== track.id) return;
+        if (
+          offlineLoadTokenRef.current !== loadToken ||
+          loadedAudioTrackIdRef.current !== track.id ||
+          isYieldedToOnlineRef.current
+        ) {
+          return;
+        }
 
         if (!blobUrl) {
           isSilentWarmupRef.current = false;
           stopAudio();
           releaseSeekMuteGuard(audio);
           setIsBuffering(false);
+          if (isYieldedToOnlineRef.current || !shouldPlayRef.current || userPausedRef.current) {
+            setIsPlaying(false);
+            return;
+          }
           const curQ = queueRef.current;
           if (curQ.length > 1 && errorSkipStreakRef.current < 10) {
             errorSkipStreakRef.current += 1;
@@ -442,12 +483,22 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
           applyPendingSeek(audio);
         }
 
-        if (shouldPlayRef.current && !userPausedRef.current) {
+        if (!isYieldedToOnlineRef.current && shouldPlayRef.current && !userPausedRef.current) {
+          claimPlaybackOwner('offline');
           const p = audio.play();
           if (p) {
             void p
               .then(() => {
                 audioUnlockedRef.current = true;
+                if (
+                  offlineLoadTokenRef.current !== loadToken ||
+                  isYieldedToOnlineRef.current ||
+                  !shouldPlayRef.current ||
+                  userPausedRef.current
+                ) {
+                  audio.pause();
+                  return;
+                }
                 if (pendingSeekSecRef.current > 0.5) {
                   applyPendingSeek(audio);
                 } else {
@@ -469,7 +520,7 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
         }
       });
     },
-    [applyPendingSeek, releaseSeekMuteGuard, stopAudio]
+    [applyPendingSeek, clearRetryTimers, releaseSeekMuteGuard, stopAudio]
   );
 
   const pickNextShuffleIndex = useCallback((q: OfflineTrack[], currentIdx: number): number => {
@@ -819,10 +870,14 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
         return;
       }
 
+      const retryToken = offlineLoadTokenRef.current;
+      const retryTrackId = loadedAudioTrackIdRef.current;
       for (const waitMs of [0, 60, 220, 600, 1200]) {
-        window.setTimeout(() => {
+        scheduleRetryTimer(() => {
           const el = audioElRef.current;
           if (
+            offlineLoadTokenRef.current === retryToken &&
+            loadedAudioTrackIdRef.current === retryTrackId &&
             !isYieldedToOnlineRef.current &&
             el &&
             el.paused &&
@@ -863,7 +918,7 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
       window.removeEventListener('focus', onWindowFocusOrShow);
       window.removeEventListener('pageshow', onWindowFocusOrShow);
     };
-  }, [handleTrackEnd, persistCurrentTrackResume, saveOfflineSession]);
+  }, [handleTrackEnd, persistCurrentTrackResume, saveOfflineSession, scheduleRetryTimer]);
 
   // Continuous 2-second watchdog timer: catches throttled `ended` events or involuntary OS pauses while screen is off
   useEffect(() => {
@@ -886,7 +941,7 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
         }
       }
 
-      if (a.paused && !a.ended && isBackgroundPlayRef.current) {
+      if (a.paused && !a.ended && isBackgroundPlayRef.current && loadedAudioTrackIdRef.current) {
         void a.play().catch(() => {});
       }
     }, 2000);
@@ -904,21 +959,22 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
       setIsQueueOpen(false);
       userPausedRef.current = true;
       shouldPlayRef.current = false;
-      if (audioElRef.current && !audioElRef.current.paused) {
-        try {
-          audioElRef.current.pause();
-        } catch {
-          // ignore
-        }
-      }
+      stopAudio();
       setIsPlaying(false);
+      setIsBuffering(false);
     };
+
+    const unregisterOfflineStop = registerPlaybackStopHandler('offline', () => {
+      stopAudio();
+    });
 
     window.addEventListener('vibra:pause-offline-player', handlePauseFromOnline);
     return () => {
+      unregisterOfflineStop();
+      clearRetryTimers();
       window.removeEventListener('vibra:pause-offline-player', handlePauseFromOnline);
     };
-  }, [persistCurrentTrackResume]);
+  }, [clearRetryTimers, persistCurrentTrackResume, stopAudio]);
 
   const playOfflineTrack = useCallback(
     (track: OfflineTrack, newQueue?: OfflineTrack[], startAtSeconds?: number) => {
@@ -1113,8 +1169,11 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
     const audio = audioElRef.current;
     const curSec = currentTimeRef.current;
     if (!audio.paused && shouldPlayRef.current) {
+      clearRetryTimers();
+      offlineLoadTokenRef.current += 1;
       userPausedRef.current = true;
       shouldPlayRef.current = false;
+      releasePlaybackOwner('offline');
       stopWebAudioKeepAlive();
       void releasePlaybackWakeLock();
       audio.pause();
@@ -1126,6 +1185,9 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
       isYieldedToOnlineRef.current = false;
       setIsYieldedToOnline(false);
       localStorage.setItem(ACTIVE_PLAYER_KEY, 'offline');
+      clearRetryTimers();
+      offlineLoadTokenRef.current += 1;
+      claimPlaybackOwner('offline');
       userPausedRef.current = false;
       shouldPlayRef.current = true;
       if (isBackgroundPlayRef.current) {
@@ -1165,6 +1227,7 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
   }, [
     applyPendingSeek,
     beginOfflineTrackAudio,
+    clearRetryTimers,
     currentTrack,
     getTrackPosition,
     persistCurrentTrackResume,
@@ -1366,6 +1429,13 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
           : 'paused';
 
       navigator.mediaSession.setActionHandler('play', () => {
+        window.dispatchEvent(new CustomEvent('vibra:pause-online-player'));
+        isYieldedToOnlineRef.current = false;
+        setIsYieldedToOnline(false);
+        localStorage.setItem(ACTIVE_PLAYER_KEY, 'offline');
+        clearRetryTimers();
+        offlineLoadTokenRef.current += 1;
+        claimPlaybackOwner('offline');
         userPausedRef.current = false;
         shouldPlayRef.current = true;
         if (isBackgroundPlayRef.current) {
@@ -1374,12 +1444,19 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
           void acquirePlaybackWakeLock();
         }
         if (audioElRef.current) {
-          void audioElRef.current.play().catch(() => {});
+          if (!audioElRef.current.getAttribute('src') || !loadedAudioTrackIdRef.current) {
+            beginOfflineTrackAudio(currentTrack, currentTimeRef.current);
+          } else {
+            void audioElRef.current.play().catch(() => {});
+          }
         }
       });
       navigator.mediaSession.setActionHandler('pause', () => {
+        clearRetryTimers();
+        offlineLoadTokenRef.current += 1;
         userPausedRef.current = true;
         shouldPlayRef.current = false;
+        releasePlaybackOwner('offline');
         persistCurrentTrackResume();
         stopWebAudioKeepAlive();
         void releasePlaybackWakeLock();
@@ -1407,7 +1484,7 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
     } catch {
       // ignore unsupported MediaSession
     }
-  }, [currentTrack, isPlaying, isBackgroundPlay, isYieldedToOnline, persistCurrentTrackResume, seekTo]);
+  }, [beginOfflineTrackAudio, clearRetryTimers, currentTrack, isPlaying, isBackgroundPlay, isYieldedToOnline, persistCurrentTrackResume, seekTo]);
 
   const effectiveCurrentTrack = isYieldedToOnline ? null : currentTrack;
 
@@ -1499,8 +1576,20 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
         playsInline
         className="hidden"
         onPlaying={() => {
-          if (isSilentWarmupRef.current) return;
           const a = audioElRef.current;
+          // Hard guard: if offline <audio> somehow starts playing while yielded to online, pause it immediately!
+          if (isYieldedToOnlineRef.current || !shouldPlayRef.current || userPausedRef.current) {
+            if (a && !isSilentWarmupRef.current) {
+              try {
+                a.pause();
+              } catch {
+                // ignore
+              }
+            }
+            return;
+          }
+          claimPlaybackOwner('offline');
+          if (isSilentWarmupRef.current) return;
           if (a) {
             a.playbackRate = 1;
             if (pendingSeekSecRef.current > 0.5) {
@@ -1578,12 +1667,17 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
               !isYieldedToOnlineRef.current &&
               isBackgroundPlayRef.current &&
               shouldPlayRef.current &&
-              !userPausedRef.current
+              !userPausedRef.current &&
+              loadedAudioTrackIdRef.current
             ) {
               pokeBackgroundKeepAlive();
+              const retryToken = offlineLoadTokenRef.current;
+              const retryTrackId = loadedAudioTrackIdRef.current;
               for (const retryMs of [25, 120, 350, 800, 1600, 2800]) {
-                window.setTimeout(() => {
+                scheduleRetryTimer(() => {
                   if (
+                    offlineLoadTokenRef.current === retryToken &&
+                    loadedAudioTrackIdRef.current === retryTrackId &&
                     !isYieldedToOnlineRef.current &&
                     shouldPlayRef.current &&
                     !userPausedRef.current &&
@@ -1698,10 +1792,20 @@ export function OfflinePlayerProvider({ children }: { children: React.ReactNode 
           handleTrackEnd();
         }}
         onError={() => {
-          if (isSilentWarmupRef.current) return;
+          if (isSilentWarmupRef.current || isYieldedToOnlineRef.current) return;
           const a = audioElRef.current;
           if (!a || !a.getAttribute('src') || a.src.startsWith('data:')) return;
+          const erroredTrackId = loadedAudioTrackIdRef.current;
           stopAudio();
+          if (
+            isYieldedToOnlineRef.current ||
+            !shouldPlayRef.current ||
+            userPausedRef.current ||
+            (erroredTrackId && currentTrack && erroredTrackId !== currentTrack.id)
+          ) {
+            setIsPlaying(false);
+            return;
+          }
           const q = queueRef.current;
           if (q.length > 1 && errorSkipStreakRef.current < 10) {
             errorSkipStreakRef.current += 1;

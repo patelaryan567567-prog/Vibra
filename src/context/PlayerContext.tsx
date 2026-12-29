@@ -19,6 +19,11 @@ import {
   stopWebAudioKeepAlive,
 } from '../utils/backgroundAudio';
 import { parseDurationLabel } from '../utils/format';
+import {
+  claimPlaybackOwner,
+  registerPlaybackStopHandler,
+  releasePlaybackOwner,
+} from '../utils/audioArbiter';
 import { useLibrary } from './LibraryContext';
 
 interface YTPlayerInstance {
@@ -27,6 +32,7 @@ interface YTPlayerInstance {
   ) => void;
   playVideo: () => void;
   pauseVideo: () => void;
+  stopVideo?: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   setVolume: (volume: number) => void;
   mute: () => void;
@@ -320,6 +326,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const loadedYtVideoIdRef = useRef<string | null>(null);
   const audioKickDoneForLoadRef = useRef<string | null>(null);
   const resolveAbortRef = useRef<AbortController | null>(null);
+  const playTokenRef = useRef(0);
+  const retryTimersRef = useRef<number[]>([]);
   const consecutiveErrorsRef = useRef(0);
   const bgSkipStreakRef = useRef(0);
   const radioFetchingRef = useRef(false);
@@ -475,6 +483,42 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const clearRetryTimers = useCallback(() => {
+    const timers = retryTimersRef.current;
+    if (timers.length > 0) {
+      for (const id of timers) {
+        window.clearTimeout(id);
+      }
+      timers.length = 0;
+    }
+  }, []);
+
+  const scheduleRetryTimer = useCallback((fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      retryTimersRef.current = retryTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, delayMs);
+    retryTimersRef.current.push(id);
+  }, []);
+
+  const stopYouTubeEngine = useCallback(() => {
+    pendingTrackIdRef.current = null;
+    pendingYtSeekSecRef.current = 0;
+    const p = ytPlayerRef.current;
+    if (p) {
+      try {
+        p.pauseVideo();
+      } catch {
+        // ignore
+      }
+      try {
+        p.stopVideo?.();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
   const stopNativeAudio = useCallback(() => {
     destroyHls();
     isSilentWarmupRef.current = false;
@@ -494,6 +538,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!videoId || videoId.startsWith('src_') || videoId.startsWith('dl_') || videoId.startsWith('local_')) {
       return;
     }
+    if (isYieldedToOfflineRef.current || !shouldPlayRef.current || userPausedRef.current) {
+      return;
+    }
+    clearRetryTimers();
+    const token = ++playTokenRef.current;
+    stopNativeAudio();
+    claimPlaybackOwner('online-yt');
     activeEngineRef.current = 'youtube';
     pendingYtSeekSecRef.current = startSec > 0.5 ? startSec : 0;
     if (startSec > 0.5) {
@@ -527,7 +578,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           } else {
             pendingYtSeekSecRef.current = 0;
           }
-          if (shouldPlayRef.current && !userPausedRef.current) {
+          if (shouldPlayRef.current && !userPausedRef.current && !isYieldedToOfflineRef.current) {
             ytPlayerRef.current.playVideo();
           }
           return;
@@ -546,8 +597,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
 
       for (const delay of [350, 750, 1300]) {
-        window.setTimeout(() => {
-          if (activeEngineRef.current !== 'youtube' || !ytPlayerRef.current) return;
+        scheduleRetryTimer(() => {
+          if (
+            playTokenRef.current !== token ||
+            isYieldedToOfflineRef.current ||
+            activeEngineRef.current !== 'youtube' ||
+            loadedYtVideoIdRef.current !== videoId ||
+            !ytPlayerRef.current
+          ) {
+            return;
+          }
           try {
             syncYtVolume(ytPlayerRef.current);
             const target = pendingYtSeekSecRef.current;
@@ -572,7 +631,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     } else {
       pendingTrackIdRef.current = videoId;
     }
-  }, []);
+  }, [clearRetryTimers, scheduleRetryTimer, stopNativeAudio]);
 
   /**
    * Starts native HTML5 <audio> playback synchronously (0ms delay) with minimal RAM footprint:
@@ -582,6 +641,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
    */
   const beginSynchronousNativeAudio = useCallback(
     (track: Track, resumeSec = 0) => {
+      if (isYieldedToOfflineRef.current) {
+        return;
+      }
       // If we already pre-resolved this track and know it's YouTube-only, jump straight to YouTube IFrame in 0ms
       if (getCachedAudioMode(track.id) === 'youtube') {
         startYouTubeTrack(track.id, resumeSec);
@@ -594,6 +656,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      clearRetryTimers();
+      playTokenRef.current += 1;
+      stopYouTubeEngine();
+      claimPlaybackOwner('online-audio');
       destroyHls();
       activeEngineRef.current = 'audio';
       loadedAudioTrackIdRef.current = track.id;
@@ -622,12 +688,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         pokeBackgroundKeepAlive();
       } else {
         pauseKeepAliveBridgeIfForeground();
-      }
-
-      try {
-        ytPlayerRef.current?.pauseVideo();
-      } catch {
-        // ignore
       }
 
       // Prune any old RAM blobs except current and immediate next
@@ -743,7 +803,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [applyPendingAudioSeek, destroyHls, releaseSeekMuteGuard, startYouTubeTrack]
+    [applyPendingAudioSeek, clearRetryTimers, destroyHls, releaseSeekMuteGuard, startYouTubeTrack, stopYouTubeEngine]
   );
 
   const unlockAudioFromGesture = useCallback(() => {
@@ -1184,7 +1244,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             ytReadyRef.current = true;
             e.target.setVolume(volumeRef.current);
             if (isMutedRef.current) e.target.mute();
-            if (pendingTrackIdRef.current && activeEngineRef.current === 'youtube') {
+            if (
+              pendingTrackIdRef.current &&
+              activeEngineRef.current === 'youtube' &&
+              !isYieldedToOfflineRef.current &&
+              shouldPlayRef.current &&
+              !userPausedRef.current
+            ) {
               const vid = pendingTrackIdRef.current;
               const startAt = pendingYtSeekSecRef.current;
               loadedYtVideoIdRef.current = vid;
@@ -1197,11 +1263,29 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             }
           },
           onStateChange: (e) => {
-            if (activeEngineRef.current !== 'youtube') return;
             const state = e.data;
             const PS = window.YT?.PlayerState;
             if (!PS) return;
+            // Hard guard: if YouTube starts playing while audio engine or offline player owns playback, kill it immediately!
+            if (
+              activeEngineRef.current !== 'youtube' ||
+              isYieldedToOfflineRef.current ||
+              !shouldPlayRef.current ||
+              userPausedRef.current
+            ) {
+              if (state === PS.PLAYING || state === PS.BUFFERING || state === PS.CUED) {
+                try {
+                  e.target.pauseVideo();
+                  e.target.stopVideo?.();
+                } catch {
+                  // ignore
+                }
+              }
+              return;
+            }
             if (state === PS.PLAYING) {
+              stopNativeAudio();
+              claimPlaybackOwner('online-yt');
               consecutiveErrorsRef.current = 0;
               bgResumeAttemptsRef.current = 0;
               shouldPlayRef.current = true;
@@ -1241,6 +1325,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               }
             } else if (state === PS.PAUSED) {
               if (
+                !isYieldedToOfflineRef.current &&
                 isBackgroundPlayRef.current &&
                 shouldPlayRef.current &&
                 !userPausedRef.current
@@ -1248,10 +1333,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                 const delays = [100, 280, 550, 900, 1400];
                 if (bgResumeAttemptsRef.current < delays.length) {
                   const delay = delays[bgResumeAttemptsRef.current];
+                  const retryToken = playTokenRef.current;
+                  const retryVid = loadedYtVideoIdRef.current;
                   bgResumeAttemptsRef.current += 1;
-                  window.setTimeout(() => {
+                  scheduleRetryTimer(() => {
                     if (
+                      playTokenRef.current === retryToken &&
+                      !isYieldedToOfflineRef.current &&
                       activeEngineRef.current === 'youtube' &&
+                      loadedYtVideoIdRef.current === retryVid &&
                       shouldPlayRef.current &&
                       !userPausedRef.current
                     ) {
@@ -1282,7 +1372,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               stopWebAudioKeepAlive();
               void releasePlaybackWakeLock();
             } else if (state === PS.CUED) {
-              if (shouldPlayRef.current && !userPausedRef.current) {
+              if (
+                !isYieldedToOfflineRef.current &&
+                activeEngineRef.current === 'youtube' &&
+                shouldPlayRef.current &&
+                !userPausedRef.current
+              ) {
                 try {
                   e.target.playVideo();
                 } catch {
@@ -1297,7 +1392,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             }
           },
           onError: (e) => {
-            if (activeEngineRef.current !== 'youtube') return;
+            if (activeEngineRef.current !== 'youtube' || isYieldedToOfflineRef.current) return;
             setIsBuffering(false);
             setIsPlaying(false);
             stopWebAudioKeepAlive();
@@ -1326,6 +1421,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
 
     return () => {
+      clearRetryTimers();
       if (ytPlayerRef.current) {
         try {
           ytPlayerRef.current.destroy();
@@ -1336,7 +1432,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         ytReadyRef.current = false;
       }
     };
-  }, [handleTrackEnd, handleEmbedErrorSkip]);
+  }, [clearRetryTimers, handleTrackEnd, handleEmbedErrorSkip, scheduleRetryTimer, stopNativeAudio]);
 
   // Sync state & pre-warm upcoming tracks when currentTrack changes (with strict RAM cap!)
   useEffect(() => {
@@ -1345,15 +1441,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       resolveAbortRef.current?.abort();
+      clearRetryTimers();
+      playTokenRef.current += 1;
       loadedTrackIdRef.current = null;
       activeEngineRef.current = 'none';
       shouldPlayRef.current = false;
       stopNativeAudio();
-      try {
-        ytPlayerRef.current?.pauseVideo();
-      } catch {
-        // ignore
-      }
+      stopYouTubeEngine();
+      releasePlaybackOwner('online-audio');
+      releasePlaybackOwner('online-yt');
       stopWebAudioKeepAlive();
       void releasePlaybackWakeLock();
       return;
@@ -1418,7 +1514,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // Pre-resolve upcoming +1..+4 in ONE batch request (<1 KB RAM), and wait until active song
     // has started (~1.8s) before fetching the next song's full Blob so it never steals initial startup bandwidth!
     const prewarmTimer = window.setTimeout(() => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || isYieldedToOfflineRef.current) return;
       const q = queueRef.current;
       const idx = currentIndexRef.current;
       const nextImmediate = q[(idx + 1) % Math.max(1, q.length)];
@@ -1439,7 +1535,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
       if (nextImmediate && nextImmediate.id !== currentTrack.id) {
         window.setTimeout(() => {
-          if (!controller.signal.aborted) {
+          if (!controller.signal.aborted && !isYieldedToOfflineRef.current) {
             void fetchTrackAudioBlobUrl(nextImmediate, keepIds);
           }
         }, 1400);
@@ -1462,15 +1558,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(prewarmTimer);
   }, [
     currentTrack,
+    clearRetryTimers,
     recordPlayed,
     beginSynchronousNativeAudio,
     startYouTubeTrack,
     stopNativeAudio,
+    stopYouTubeEngine,
   ]);
 
   // Switch seamlessly between Audio (<audio>) and Video (YouTube IFrame) without losing playback position
   useEffect(() => {
-    if (!currentTrack || loadedTrackIdRef.current !== currentTrack.id) return;
+    if (isYieldedToOfflineRef.current || !currentTrack || loadedTrackIdRef.current !== currentTrack.id) return;
 
     if (isVideoMode && activeEngineRef.current === 'audio') {
       const audioTime =
@@ -1621,10 +1719,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
+        const retryToken = playTokenRef.current;
+        const retryTrackId = loadedAudioTrackIdRef.current;
         for (const waitMs of [0, 60, 220, 600, 1200]) {
-          window.setTimeout(() => {
+          scheduleRetryTimer(() => {
             const el = audioElRef.current;
             if (
+              playTokenRef.current === retryToken &&
+              loadedAudioTrackIdRef.current === retryTrackId &&
               !isYieldedToOfflineRef.current &&
               activeEngineRef.current === 'audio' &&
               el &&
@@ -1686,7 +1788,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', onWindowFocusOrShow);
       window.removeEventListener('pageshow', onWindowFocusOrShow);
     };
-  }, [beginSynchronousNativeAudio, handleTrackEnd, persistCurrentTrackResume, saveOnlineSession]);
+  }, [beginSynchronousNativeAudio, handleTrackEnd, persistCurrentTrackResume, saveOnlineSession, scheduleRetryTimer]);
 
   // Continuous 2-second watchdog for native <audio> engine: catches throttled `ended` events or involuntary OS pauses while screen is off
   useEffect(() => {
@@ -1714,7 +1816,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (a.paused && !a.ended && isBackgroundPlayRef.current) {
+      if (a.paused && !a.ended && isBackgroundPlayRef.current && loadedAudioTrackIdRef.current) {
         void a.play().catch(() => {});
       }
     }, 2000);
@@ -1729,7 +1831,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!shouldMonitor) return;
     let tickCount = 0;
     const timer = window.setInterval(() => {
-      if (activeEngineRef.current !== 'youtube') return;
+      if (isYieldedToOfflineRef.current || activeEngineRef.current !== 'youtube') return;
       const p = ytPlayerRef.current;
       if (p) {
         try {
@@ -1850,6 +1952,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       isYieldedToOfflineRef.current = false;
       setIsYieldedToOffline(false);
       localStorage.setItem(ACTIVE_PLAYER_KEY, 'online');
+      clearRetryTimers();
+      playTokenRef.current += 1;
       consecutiveErrorsRef.current = 0;
       bgSkipStreakRef.current = 0;
       shouldPlayRef.current = true;
@@ -1916,6 +2020,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     },
     [
       beginSynchronousNativeAudio,
+      clearRetryTimers,
       clearTrackPosition,
       persistCurrentTrackResume,
       recordPlayed,
@@ -2106,8 +2211,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (activeEngineRef.current === 'audio' && audioElRef.current) {
       const audio = audioElRef.current;
       if (!audio.paused && shouldPlayRef.current) {
+        clearRetryTimers();
+        playTokenRef.current += 1;
         userPausedRef.current = true;
         shouldPlayRef.current = false;
+        releasePlaybackOwner('online-audio');
         stopWebAudioKeepAlive();
         void releasePlaybackWakeLock();
         audio.pause();
@@ -2119,6 +2227,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         isYieldedToOfflineRef.current = false;
         setIsYieldedToOffline(false);
         localStorage.setItem(ACTIVE_PLAYER_KEY, 'online');
+        clearRetryTimers();
+        playTokenRef.current += 1;
+        stopYouTubeEngine();
+        claimPlaybackOwner('online-audio');
         userPausedRef.current = false;
         shouldPlayRef.current = true;
         bgResumeAttemptsRef.current = 0;
@@ -2179,14 +2291,21 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (actuallyPlaying) {
+      clearRetryTimers();
+      playTokenRef.current += 1;
       userPausedRef.current = true;
       shouldPlayRef.current = false;
+      releasePlaybackOwner('online-yt');
       stopWebAudioKeepAlive();
       void releasePlaybackWakeLock();
       p.pauseVideo();
       persistCurrentTrackResume(curSec);
       saveOnlineSession(curSec, false);
     } else {
+      clearRetryTimers();
+      playTokenRef.current += 1;
+      stopNativeAudio();
+      claimPlaybackOwner('online-yt');
       userPausedRef.current = false;
       shouldPlayRef.current = true;
       bgResumeAttemptsRef.current = 0;
@@ -2222,12 +2341,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [
     applyPendingAudioSeek,
     beginSynchronousNativeAudio,
+    clearRetryTimers,
     currentTrack,
     getTrackPosition,
     isPlaying,
     persistCurrentTrackResume,
     releaseSeekMuteGuard,
     saveOnlineSession,
+    stopNativeAudio,
+    stopYouTubeEngine,
     unlockAudioFromGesture,
   ]);
 
@@ -2469,28 +2591,36 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setIsExpanded(false);
       userPausedRef.current = true;
       shouldPlayRef.current = false;
-      if (audioElRef.current && !audioElRef.current.paused) {
-        try {
-          audioElRef.current.pause();
-        } catch {
-          // ignore
-        }
-      }
-      try {
-        ytPlayerRef.current?.pauseVideo();
-      } catch {
-        // ignore
-      }
+      resolveAbortRef.current?.abort();
+      clearRetryTimers();
+      playTokenRef.current += 1;
+      stopNativeAudio();
+      stopYouTubeEngine();
       setIsPlaying(false);
+      setIsBuffering(false);
     };
+
+    const unregisterAudioStop = registerPlaybackStopHandler('online-audio', () => {
+      clearRetryTimers();
+      playTokenRef.current += 1;
+      stopNativeAudio();
+    });
+    const unregisterYtStop = registerPlaybackStopHandler('online-yt', () => {
+      clearRetryTimers();
+      playTokenRef.current += 1;
+      stopYouTubeEngine();
+    });
 
     window.addEventListener('vibra:pause-online-player', handlePauseFromOffline);
     return () => {
+      unregisterAudioStop();
+      unregisterYtStop();
+      clearRetryTimers();
       window.removeEventListener('vibra:pause-online-player', handlePauseFromOffline);
       stopWebAudioKeepAlive();
       void releasePlaybackWakeLock();
     };
-  }, []);
+  }, [clearRetryTimers, stopNativeAudio, stopYouTubeEngine]);
 
   // Sync browser tab title with currently playing track (when online player is active)
   useEffect(() => {
@@ -2530,6 +2660,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           : 'paused';
 
       navigator.mediaSession.setActionHandler('play', () => {
+        window.dispatchEvent(new CustomEvent('vibra:pause-offline-player'));
+        isYieldedToOfflineRef.current = false;
+        setIsYieldedToOffline(false);
+        localStorage.setItem(ACTIVE_PLAYER_KEY, 'online');
+        clearRetryTimers();
+        playTokenRef.current += 1;
         userPausedRef.current = false;
         shouldPlayRef.current = true;
         bgResumeAttemptsRef.current = 0;
@@ -2539,14 +2675,26 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           void acquirePlaybackWakeLock();
         }
         if (activeEngineRef.current === 'audio' && audioElRef.current) {
-          void audioElRef.current.play().catch(() => {});
+          stopYouTubeEngine();
+          claimPlaybackOwner('online-audio');
+          if (!audioElRef.current.getAttribute('src') || !loadedAudioTrackIdRef.current) {
+            beginSynchronousNativeAudio(currentTrack, currentTimeRef.current);
+          } else {
+            void audioElRef.current.play().catch(() => {});
+          }
         } else {
+          stopNativeAudio();
+          claimPlaybackOwner('online-yt');
           ytPlayerRef.current?.playVideo();
         }
       });
       navigator.mediaSession.setActionHandler('pause', () => {
+        clearRetryTimers();
+        playTokenRef.current += 1;
         userPausedRef.current = true;
         shouldPlayRef.current = false;
+        releasePlaybackOwner('online-audio');
+        releasePlaybackOwner('online-yt');
         stopWebAudioKeepAlive();
         void releasePlaybackWakeLock();
         if (activeEngineRef.current === 'audio' && audioElRef.current) {
@@ -2586,7 +2734,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore unsupported MediaSession handlers
     }
-  }, [currentTrack, isPlaying, isRadioMode, isBackgroundPlay, isYieldedToOffline, seekTo]);
+  }, [beginSynchronousNativeAudio, clearRetryTimers, currentTrack, isPlaying, isRadioMode, isBackgroundPlay, isYieldedToOffline, seekTo, stopNativeAudio, stopYouTubeEngine]);
 
   const clearBackgroundBlockedHint = useCallback(() => setBackgroundBlockedHint(null), []);
 
@@ -2704,10 +2852,27 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         playsInline
         className="hidden"
         onPlaying={() => {
-          if (activeEngineRef.current !== 'audio') return;
+          const a = audioElRef.current;
+          // Hard guard: if online <audio> somehow starts playing while yielded or YouTube owns playback, pause it immediately!
+          if (
+            isYieldedToOfflineRef.current ||
+            activeEngineRef.current !== 'audio' ||
+            !shouldPlayRef.current ||
+            userPausedRef.current
+          ) {
+            if (a && !isSilentWarmupRef.current) {
+              try {
+                a.pause();
+              } catch {
+                // ignore
+              }
+            }
+            return;
+          }
+          stopYouTubeEngine();
+          claimPlaybackOwner('online-audio');
           audioUnlockedRef.current = true;
           if (isSilentWarmupRef.current) return;
-          const a = audioElRef.current;
           if (a) {
             a.playbackRate = 1;
             if (pendingSeekSecRef.current > 0.5) {
@@ -2795,12 +2960,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               !isYieldedToOfflineRef.current &&
               isBackgroundPlayRef.current &&
               shouldPlayRef.current &&
-              !userPausedRef.current
+              !userPausedRef.current &&
+              loadedAudioTrackIdRef.current
             ) {
               pokeBackgroundKeepAlive();
+              const retryToken = playTokenRef.current;
+              const retryTrackId = loadedAudioTrackIdRef.current;
               for (const retryMs of [25, 120, 350, 800, 1600, 2800]) {
-                window.setTimeout(() => {
+                scheduleRetryTimer(() => {
                   if (
+                    playTokenRef.current === retryToken &&
+                    loadedAudioTrackIdRef.current === retryTrackId &&
                     !isYieldedToOfflineRef.current &&
                     activeEngineRef.current === 'audio' &&
                     shouldPlayRef.current &&
@@ -2934,10 +3104,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           handleTrackEnd();
         }}
         onError={() => {
-          if (activeEngineRef.current !== 'audio') return;
+          if (activeEngineRef.current !== 'audio' || isYieldedToOfflineRef.current) return;
           if (isSilentWarmupRef.current) return;
           const a = audioElRef.current;
           if (!a || !a.getAttribute('src') || a.src.startsWith('data:')) return;
+          const erroredTrackId = loadedAudioTrackIdRef.current;
           const actualAudioTime = a.currentTime || 0;
           const resumeAt =
             actualAudioTime >= 2
@@ -2948,8 +3119,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           releaseSeekMuteGuard(a);
           const track = queueRef.current[currentIndexRef.current];
           stopNativeAudio();
-          // Never auto-switch to YouTube (which autoplays) when the track is currently paused (e.g. restored session)
-          if (!shouldPlayRef.current || userPausedRef.current) {
+          // Never auto-switch to YouTube (which autoplays) when paused, yielded, or stale
+          if (
+            isYieldedToOfflineRef.current ||
+            !shouldPlayRef.current ||
+            userPausedRef.current ||
+            !track ||
+            (erroredTrackId && erroredTrackId !== track.id)
+          ) {
             setIsBuffering(false);
             setIsPlaying(false);
             return;
@@ -2976,10 +3153,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             }
             return;
           }
-          if (track) {
-            markAudioModeCached(track.id, 'youtube');
-            startYouTubeTrack(track.id, resumeAt);
-          }
+          markAudioModeCached(track.id, 'youtube');
+          startYouTubeTrack(track.id, resumeAt);
         }}
       />
       {children}

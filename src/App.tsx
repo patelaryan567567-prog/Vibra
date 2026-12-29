@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   Compass,
+  Edit3,
   HardDrive,
   Heart,
   Home,
@@ -10,6 +12,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Trash2,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -24,7 +27,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { VibraLogo } from './components/VibraLogo';
 import { isJioKeypadDevice, JioKeypadShell } from './components/JioKeypadShell';
 import { useAuth } from './context/AuthContext';
-import { ConfirmProvider } from './context/ConfirmContext';
+import { ConfirmProvider, useConfirm } from './context/ConfirmContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import {
   ArtistNavigationProvider,
@@ -216,7 +219,8 @@ function AcousticMenuButton({
 
 function VibraShell() {
   const { user } = useAuth();
-  const { playlists, favourites, toast } = useLibrary();
+  const confirm = useConfirm();
+  const { playlists, favourites, toast, renamePlaylist, deletePlaylist } = useLibrary();
   const {
     currentTrack,
     togglePlay,
@@ -714,10 +718,53 @@ function VibraShell() {
     setIsMobileMenuOpen(false);
   };
 
+  const [editingMenuPlaylistId, setEditingMenuPlaylistId] = useState<string | null>(null);
+  const [editingMenuPlaylistName, setEditingMenuPlaylistName] = useState('');
+
   const handleOpenPlaylistsManager = () => {
     setRequestedLibrarySection('playlists');
     navigateToTab('library');
     setIsMobileMenuOpen(false);
+  };
+
+  const handleStartMenuPlaylistRename = (e: React.MouseEvent, playlist: Playlist) => {
+    e.stopPropagation();
+    setEditingMenuPlaylistId(playlist.id);
+    setEditingMenuPlaylistName(playlist.name);
+  };
+
+  const handleCancelMenuPlaylistRename = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setEditingMenuPlaylistId(null);
+    setEditingMenuPlaylistName('');
+  };
+
+  const handleSaveMenuPlaylistRename = (e: React.FormEvent, playlistId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const trimmed = editingMenuPlaylistName.trim();
+    if (!trimmed) return;
+    renamePlaylist(playlistId, trimmed);
+    setEditingMenuPlaylistId(null);
+    setEditingMenuPlaylistName('');
+  };
+
+  const handleDeleteMenuPlaylist = async (e: React.MouseEvent, playlist: Playlist) => {
+    e.stopPropagation();
+    const ok = await confirm({
+      title: 'Delete Playlist?',
+      message: `Are you sure you want to delete "${playlist.name}"? This action cannot be undone.`,
+      confirmText: 'Delete Playlist',
+    });
+    if (!ok) return;
+    deletePlaylist(playlist.id);
+    if (editingMenuPlaylistId === playlist.id) {
+      setEditingMenuPlaylistId(null);
+      setEditingMenuPlaylistName('');
+    }
+    if (requestedPlaylistId === playlist.id) {
+      setRequestedPlaylistId(null);
+    }
   };
 
   return (
@@ -926,37 +973,110 @@ function VibraShell() {
               playlists.map((pl) => {
                 const coverSrc = resolvePlaylistCover(pl);
                 const isSelected = activeTab === 'library' && requestedPlaylistId === pl.id;
+                const isEditing = editingMenuPlaylistId === pl.id;
+                if (isEditing) {
+                  return (
+                    <form
+                      key={pl.id}
+                      onSubmit={(e) => handleSaveMenuPlaylistRename(e, pl.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full p-2 rounded-2xl flex items-center gap-1.5 bg-[#1B1230] border border-[#C084FC]/50"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingMenuPlaylistName}
+                        onChange={(e) => setEditingMenuPlaylistName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            e.stopPropagation();
+                            handleCancelMenuPlaylistRename();
+                          }
+                        }}
+                        maxLength={60}
+                        aria-label="Edit playlist name"
+                        className="flex-1 min-w-0 bg-black/30 border border-white/[0.12] focus:border-[#C084FC] rounded-lg px-2 py-1 text-[12px] text-white outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!editingMenuPlaylistName.trim()}
+                        title="Save name"
+                        aria-label="Save playlist name"
+                        className="w-7 h-7 rounded-lg bg-[#7E22CE] hover:bg-[#9333EA] disabled:opacity-40 flex items-center justify-center text-white shrink-0 transition-colors"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelMenuPlaylistRename}
+                        title="Cancel"
+                        aria-label="Cancel rename"
+                        className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-[#BEB4D6] hover:text-white shrink-0 transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </form>
+                  );
+                }
                 return (
-                  <button
+                  <div
                     key={pl.id}
-                    type="button"
-                    onClick={() => handleOpenPlaylistFromMenu(pl.id)}
-                    className={`w-full p-2 rounded-2xl flex items-center gap-3 text-left transition-all border ${
+                    className={`group w-full p-2 rounded-2xl flex items-center gap-2 transition-all border ${
                       isSelected
                         ? 'bg-gradient-to-r from-[#2D184E]/75 to-[#160F28]/60 border-[#C084FC]/40 text-white'
                         : 'border-transparent text-[#DDD5EC] hover:text-white hover:bg-white/[0.045]'
                     }`}
                   >
-                    <div className="w-10 h-10 rounded-xl bg-[#1A132D] border border-white/[0.08] overflow-hidden shrink-0 flex items-center justify-center text-[#C4B5FD]">
-                      {coverSrc ? (
-                        <img
-                          src={coverSrc}
-                          alt={pl.name}
-                          referrerPolicy="no-referrer"
-                          decoding="async"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <ListMusic className="w-4.5 h-4.5" />
-                      )}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPlaylistFromMenu(pl.id)}
+                      className="flex-1 min-w-0 flex items-center gap-2.5 text-left"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-[#1A132D] border border-white/[0.08] overflow-hidden shrink-0 flex items-center justify-center text-[#C4B5FD]">
+                        {coverSrc ? (
+                          <img
+                            src={coverSrc}
+                            alt={pl.name}
+                            referrerPolicy="no-referrer"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <ListMusic className="w-4.5 h-4.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-medium truncate leading-tight">{pl.name}</p>
+                        <p className="text-[11px] text-[#9A8FB6] font-mono-tabular leading-tight mt-0.5">
+                          {pl.tracks.length} {pl.tracks.length === 1 ? 'track' : 'tracks'}
+                        </p>
+                      </div>
+                    </button>
+                    <div
+                      className={`items-center gap-0.5 shrink-0 ${
+                        isSelected ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => handleStartMenuPlaylistRename(e, pl)}
+                        title="Rename playlist"
+                        aria-label={`Rename ${pl.name}`}
+                        className="w-6.5 h-6.5 rounded-lg hover:bg-white/[0.12] flex items-center justify-center text-[#A99FC4] hover:text-white transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => void handleDeleteMenuPlaylist(e, pl)}
+                        title="Delete playlist"
+                        aria-label={`Delete ${pl.name}`}
+                        className="w-6.5 h-6.5 rounded-lg hover:bg-red-500/20 flex items-center justify-center text-[#A99FC4] hover:text-red-300 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium truncate leading-tight">{pl.name}</p>
-                      <p className="text-[11px] text-[#9A8FB6] font-mono-tabular leading-tight mt-0.5">
-                        {pl.tracks.length} {pl.tracks.length === 1 ? 'track' : 'tracks'}
-                      </p>
-                    </div>
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -1118,33 +1238,102 @@ function VibraShell() {
 
                 {playlists.map((pl) => {
                   const coverSrc = resolvePlaylistCover(pl);
+                  const isEditing = editingMenuPlaylistId === pl.id;
+                  if (isEditing) {
+                    return (
+                      <form
+                        key={pl.id}
+                        onSubmit={(e) => handleSaveMenuPlaylistRename(e, pl.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full p-2 rounded-2xl flex items-center gap-1.5 bg-[#1B1230] border border-[#C084FC]/50"
+                      >
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingMenuPlaylistName}
+                          onChange={(e) => setEditingMenuPlaylistName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.stopPropagation();
+                              handleCancelMenuPlaylistRename();
+                            }
+                          }}
+                          maxLength={60}
+                          aria-label="Edit playlist name"
+                          className="flex-1 min-w-0 bg-black/30 border border-white/[0.12] focus:border-[#C084FC] rounded-lg px-2.5 py-1.5 text-[13px] text-white outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!editingMenuPlaylistName.trim()}
+                          title="Save name"
+                          aria-label="Save playlist name"
+                          className="w-8 h-8 rounded-lg bg-[#7E22CE] active:bg-[#9333EA] disabled:opacity-40 flex items-center justify-center text-white shrink-0"
+                        >
+                          <Check className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCancelMenuPlaylistRename}
+                          title="Cancel"
+                          aria-label="Cancel rename"
+                          className="w-8 h-8 rounded-lg bg-white/[0.06] active:bg-white/[0.12] flex items-center justify-center text-[#BEB4D6] shrink-0"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </form>
+                    );
+                  }
                   return (
-                    <button
+                    <div
                       key={pl.id}
-                      type="button"
-                      onClick={() => handleOpenPlaylistFromMenu(pl.id)}
-                      className="w-full p-2 rounded-2xl flex items-center gap-3 text-left text-[#DDD5EC] hover:text-white active:bg-[#9D7AFF]/16 transition-colors"
+                      className="w-full p-2 rounded-2xl flex items-center gap-2 text-[#DDD5EC] hover:text-white active:bg-[#9D7AFF]/16 transition-colors"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-[#1A132D] border border-white/[0.08] overflow-hidden shrink-0 flex items-center justify-center text-[#C4B5FD]">
-                        {coverSrc ? (
-                          <img
-                            src={coverSrc}
-                            alt={pl.name}
-                            referrerPolicy="no-referrer"
-                            decoding="async"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <ListMusic className="w-4.5 h-4.5" />
-                        )}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPlaylistFromMenu(pl.id)}
+                        className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-[#1A132D] border border-white/[0.08] overflow-hidden shrink-0 flex items-center justify-center text-[#C4B5FD]">
+                          {coverSrc ? (
+                            <img
+                              src={coverSrc}
+                              alt={pl.name}
+                              referrerPolicy="no-referrer"
+                              decoding="async"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <ListMusic className="w-4.5 h-4.5" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-medium truncate">{pl.name}</p>
+                          <p className="text-[11px] text-[#9A8FB6] font-mono-tabular">
+                            {pl.tracks.length} {pl.tracks.length === 1 ? 'track' : 'tracks'}
+                          </p>
+                        </div>
+                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleStartMenuPlaylistRename(e, pl)}
+                          title="Rename playlist"
+                          aria-label={`Rename ${pl.name}`}
+                          className="w-8 h-8 rounded-lg bg-white/[0.04] active:bg-white/[0.12] flex items-center justify-center text-[#B5AACF] hover:text-white transition-colors"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => void handleDeleteMenuPlaylist(e, pl)}
+                          title="Delete playlist"
+                          aria-label={`Delete ${pl.name}`}
+                          className="w-8 h-8 rounded-lg bg-white/[0.04] active:bg-red-500/20 flex items-center justify-center text-[#B5AACF] hover:text-red-300 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-medium truncate">{pl.name}</p>
-                        <p className="text-[11px] text-[#9A8FB6] font-mono-tabular">
-                          {pl.tracks.length} {pl.tracks.length === 1 ? 'track' : 'tracks'}
-                        </p>
-                      </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
