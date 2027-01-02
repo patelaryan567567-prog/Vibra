@@ -193,8 +193,16 @@ function parseYouTubeMetadata(rawTitle: string, rawArtist: string): {
       const rightWords = tokenizeMeaningful(right);
       const rightLooksLikeFeatOrMultiArtist = /,|\b(ft|feat|featuring)\b|&/i.test(right);
       const leftLooksLikeFeatOrMultiArtist = /,|\b(ft|feat|featuring)\b|&/i.test(left);
+      const rightIsQuotedSong = /^["“'‘].+["”'’]$/.test(right);
+      const leftIsQuotedSong = /^["“'‘].+["”'’]$/.test(left);
 
-      if (leftLooksLikeFeatOrMultiArtist && !rightLooksLikeFeatOrMultiArtist && rightWords.length <= 5) {
+      if (rightIsQuotedSong && !leftIsQuotedSong) {
+        extractedArtistPart = `${left} ${extractedArtistPart}`.trim();
+        extractedSongPart = right;
+      } else if (leftIsQuotedSong && !rightIsQuotedSong) {
+        extractedSongPart = left;
+        extractedArtistPart = `${right} ${extractedArtistPart}`.trim();
+      } else if (leftLooksLikeFeatOrMultiArtist && !rightLooksLikeFeatOrMultiArtist && rightWords.length <= 5) {
         extractedArtistPart = `${left} ${extractedArtistPart}`.trim();
         extractedSongPart = right;
       } else if (
@@ -1158,12 +1166,20 @@ interface ArchiveDoc {
 
 interface ArchiveFileEntry {
   name?: string;
+  title?: string;
   format?: string;
   length?: string | number;
   size?: string | number;
 }
 
-async function resolveArchiveAudioFile(identifier: string): Promise<{ url: string; duration: number } | null> {
+async function resolveArchiveAudioFile(
+  identifier: string,
+  matchOpts?: {
+    videoId?: string;
+    songCoreTokens?: string[];
+    ytDuration?: number;
+  }
+): Promise<{ url: string; duration: number } | null> {
   try {
     const metaRes = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}/files`, {
       signal: AbortSignal.timeout(4000),
@@ -1171,16 +1187,71 @@ async function resolveArchiveAudioFile(identifier: string): Promise<{ url: strin
     if (!metaRes.ok) return null;
     const meta = (await metaRes.json()) as { result?: ArchiveFileEntry[] };
     const files = meta.result ?? [];
-    const candidate =
-      files.find((f) => /\.mp3$/i.test(f.name || '') && Number(f.size || 0) > 100_000) ||
-      files.find((f) => /\.(m4a|ogg)$/i.test(f.name || '') && Number(f.size || 0) > 100_000);
+    const audioFiles = files.filter(
+      (f) => /\.(mp3|m4a|ogg)$/i.test(f.name || '') && Number(f.size || 0) > 100_000
+    );
+    if (audioFiles.length === 0) return null;
+
+    const preferredSort = (a: ArchiveFileEntry, b: ArchiveFileEntry) =>
+      (/\.mp3$/i.test(a.name || '') ? 0 : 1) - (/\.mp3$/i.test(b.name || '') ? 0 : 1);
+
+    const ytDur = matchOpts?.ytDuration ?? 0;
+    const isDurationAcceptable = (entry: ArchiveFileEntry) => {
+      const dur = parseArchiveLengthSec(entry.length);
+      if (dur > 0 && dur < 65) return false;
+      if (ytDur > 0 && dur > 0 && Math.abs(dur - ytDur) > 25) return false;
+      return true;
+    };
+
+    const getStem = (name = '') =>
+      name
+        .split('/')
+        .pop()
+        ?.replace(/\.(mp3|m4a|ogg)$/i, '') || '';
+
+    const uniqueStems = new Set(audioFiles.map((f) => getStem(f.name).toLowerCase()));
+    const isBulkDump = /^yt2ia-/i.test(identifier) || uniqueStems.size > 2;
+
+    let candidate: ArchiveFileEntry | undefined;
+
+    // 1. Exact YouTube video ID filename match (safest for yt2ia-* channel archives)
+    const videoId = matchOpts?.videoId?.trim();
+    if (videoId) {
+      const lowerVid = videoId.toLowerCase();
+      candidate = audioFiles
+        .filter((f) => getStem(f.name).toLowerCase() === lowerVid && isDurationAcceptable(f))
+        .sort(preferredSort)[0];
+    }
+
+    // 2. For non-yt2ia multi-file archives, require an explicit song title/filename token match
+    if (!candidate && !/^yt2ia-/i.test(identifier)) {
+      const coreTokens = matchOpts?.songCoreTokens ?? [];
+      if (isBulkDump && coreTokens.length > 0) {
+        const minHits = coreTokens.length <= 3 ? coreTokens.length : Math.ceil(coreTokens.length * 0.8);
+        candidate = audioFiles
+          .filter((f) => {
+            if (!isDurationAcceptable(f)) return false;
+            const label = `${f.title || ''} ${getStem(f.name)}`;
+            const tokens = new Set(tokenizeMeaningful(label));
+            const hits = coreTokens.filter((t) => tokens.has(t)).length;
+            return hits >= minHits;
+          })
+          .sort(preferredSort)[0];
+      } else if (!isBulkDump) {
+        candidate = audioFiles.filter(isDurationAcceptable).sort(preferredSort)[0];
+      }
+    }
+
+    // Never fall back to a random first file inside a bulk archive or yt2ia dump!
     if (!candidate?.name) return null;
+
     const encodedName = candidate.name
       .split('/')
       .map((seg) => encodeURIComponent(seg))
       .join('/');
     const dur = parseArchiveLengthSec(candidate.length);
     if (dur > 0 && dur < 65) return null;
+    if (ytDur > 0 && dur > 0 && Math.abs(dur - ytDur) > 25) return null;
     return {
       url: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodedName}`,
       duration: dur,
@@ -1209,7 +1280,7 @@ async function resolveViaArchiveOrg(
     const data = (await res.json()) as { response?: { docs?: ArchiveDoc[] } };
     const docs = data.response?.docs ?? [];
 
-    const matchedDocs = docs.slice(0, 3).filter((doc) => {
+    const matchedDocs = docs.slice(0, 4).filter((doc) => {
       if (!doc.identifier || !doc.title) return false;
       const creatorStr = Array.isArray(doc.creator) ? doc.creator.join(', ') : doc.creator || '';
       const preScore = scoreAudioCandidate({
@@ -1230,9 +1301,13 @@ async function resolveViaArchiveOrg(
 
     if (matchedDocs.length > 0) {
       const docFiles = await Promise.all(
-        matchedDocs.slice(0, 2).map(async (doc) => ({
+        matchedDocs.slice(0, 3).map(async (doc) => ({
           doc,
-          fileInfo: await resolveArchiveAudioFile(doc.identifier!),
+          fileInfo: await resolveArchiveAudioFile(doc.identifier!, {
+            videoId,
+            songCoreTokens: parsed.songCoreTokens,
+            ytDuration,
+          }),
         }))
       );
       const valid = docFiles.find((d) => Boolean(d.fileInfo));

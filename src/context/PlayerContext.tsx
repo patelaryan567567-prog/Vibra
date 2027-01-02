@@ -1281,6 +1281,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                   // ignore
                 }
               }
+              if (activeEngineRef.current === 'youtube' && !isYieldedToOfflineRef.current) {
+                if (state === PS.PAUSED || state === PS.ENDED || state === PS.CUED) {
+                  setIsPlaying(false);
+                  setIsBuffering(false);
+                  stopWebAudioKeepAlive();
+                  void releasePlaybackWakeLock();
+                }
+              }
               return;
             }
             if (state === PS.PLAYING) {
@@ -2220,6 +2228,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         void releasePlaybackWakeLock();
         audio.pause();
         setIsPlaying(false);
+        setIsBuffering(false);
         persistCurrentTrackResume(curSec);
         saveOnlineSession(curSec, false);
       } else {
@@ -2299,6 +2308,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       stopWebAudioKeepAlive();
       void releasePlaybackWakeLock();
       p.pauseVideo();
+      setIsPlaying(false);
+      setIsBuffering(false);
       persistCurrentTrackResume(curSec);
       saveOnlineSession(curSec, false);
     } else {
